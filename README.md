@@ -8,16 +8,16 @@
 **核心价值**：
 
 - **知识复用**：将历次 EP 执行产生的架构决策、模式与反模式沉淀为可检索的记忆图谱，新任务执行时精准注入，减少重复错误
-- **框架感知**：Bootstrap v2 通过 YAML 驱动的六路信号融合 + Tree-sitter/AST，自动理解项目的分层架构（无需人工标注）
+- **框架感知**：Bootstrap v2 通过 YAML 驱动的六路信号融合 + Tree-sitter/AST，自动理解项目的分层架构，减少人工工作量。
 - **存储解耦**：记忆读写统一走 `MemoryRepository` 端口（当前默认 `MarkdownRepository`），索引与写入闭环，避免双索引/静默脱节
 - **双轨执行**：Track A（UnitRunner）提供确定性串行流水线；Track B（Autonomous ReAct）面向支持 Tool-Calling 的模型；两者共享同一套工具与安全门控
 - **原始记忆层**：`superpowers_sdlc` 将设计门禁、TDD、纵深校验、根因调试与 SDD 作为 `always_inject` 方法本体叠加到技术栈记忆
-- **统一模型**：意图、DAG、生成、评审与蒸馏默认均使用百炼 `qwen3-32b`；Claude Pending 降级路径已停用
+- **统一模型**：意图、DAG、生成、评审与蒸馏默认均使用百炼 `qwen3-32b` 小规模模型
 
-> **当前状态（2026-07-19）**：Phase 1–3 已完成——端口解耦、Schema v5 单索引、Tree-sitter 主路径均已落地；v3.1 Seed Installer 与 Superpowers 原始记忆已接入 Bootstrap、postcheck 与 dream。Memoria 稳定版 PoC 因自定义 metadata 无法原生往返被判定 No-Go，暂不切换持久层；详见 [`docs/plans/modernization/`](docs/plans/modernization/)。
+> **当前状态（2026-08-30）**：主线为独立工程 `mulan`（`cli.py` + `src/mms/`）。Phase 1–3 已完成——端口解耦、Schema v5 单索引、Tree-sitter 主路径；v3.1 Seed Installer 与 Superpowers 原始记忆已接入 Bootstrap、postcheck 与 dream。Memoria 稳定版 PoC 判定 No-Go（仅保留决策报告）。仓库已精简为单一种子包来源（`src/mms/bootstrap/seed_packs/`）与单一本体 Schema（`assets/ontology_schema/`）。MDP 嵌入式 MMS 旧版代码已从仓库移除。详见 [`docs/plans/modernization/`](docs/plans/modernization/)。
 
 [CI](https://github.com/allengaoo/mms/actions/workflows/ci.yml)
-[Python 3.11+](https://www.python.org)
+[Python 3.9+](https://www.python.org)
 [License: MIT](LICENSE)
 
 ---
@@ -40,15 +40,16 @@
 ║  providers/（百炼 qwen3-32b 主/备路由）+ execution/unit_context                ║
 ╠═══════════════════════════════════════════════════════════════════════════════╣
 ║  第四层：安全验证层（Safety & Validation）                                      ║
-║  AST 契约检测 + 架构约束 + DB 迁移门控 + 脱敏 + MDR 诊断                       ║
-║  analysis/ + core/ + observability/ + resilience/ + trace/                   ║
+║  AST 契约检测 + 架构约束 + DB 迁移门控 + 脱敏                                   ║
+║  analysis/ + workflow/pre·postcheck + execution/sandbox + core/sanitize     ║
 ╠═══════════════════════════════════════════════════════════════════════════════╣
 ║  第五层：自学习层（Self-Learning）                                              ║
 ║  EP 蒸馏 + Rule Absorber + autoDream + 种子包管理                             ║
 ║  memory/dream + memory/entropy_scan + analysis/seed_absorber                 ║
 ╠═══════════════════════════════════════════════════════════════════════════════╣
-║  横切关注点（Cross-Cutting）                                                   ║
-║  agent_tools/（Tool 抽象层）+ utils/ + resilience/ + trace/                  ║
+║  第六层：横切关注点（Cross-Cutting）                                            ║
+║  工具抽象 + 配置/路径 + 熔断/重试/断点 + 告警/审计 + EP Trace                   ║
+║  agent_tools/ + utils/ + resilience/ + observability/ + trace/               ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
 ```
 
@@ -61,6 +62,7 @@
 - [Layer 3：代码生成层](layer3_readme.md) — qwen3-32b 路由、上下文组装与代码生成协议
 - [Layer 4：安全验证层](layer4_readme.md) — precheck / postcheck / arch_check / Sandbox / 流程门禁
 - [Layer 5：自学习层](layer5_readme.md) — distill / dream / seed absorber / v3.1 原始记忆
+- [Layer 6：横切关注点](src/mms/layer6_readme.md) — ToolRegistry / 配置与路径 / 熔断重试断点 / 告警审计 / EP Trace
 
 ---
 
@@ -69,7 +71,7 @@
 ```
 mulan synthesize "任务描述"
        │
-       ▼ 意图合成 → Cursor 起手提示词
+       ▼ 意图合成 → 提示词生成
        │
        ▼ mulan ep run EP-NNN
        │
@@ -102,7 +104,7 @@ mulan synthesize "任务描述"
 
 ```
 src/mms/workflow/
-├── synthesizer.py         意图合成器（synthesize → CursorPrompt）
+├── synthesizer.py         意图合成器（synthesize → Prompt）
 ├── ep_parser.py           兼容垫片 → mms.utils.ep_parser
 ├── ep_runner.py           全自动 Pipeline 编排（含 Capability Router）
 │   └── _resolve_execution_track()  读 config.yaml → pipeline | autonomous
@@ -110,7 +112,7 @@ src/mms/workflow/
 └── postcheck.py           后置质量门（pytest + arch_check + MigrationGate + doc_drift）
 
 src/mms/dag/
-├── aiu_types.py           AIU 类型体系（43 种 / 9 族）
+├── aiu_types.py           AIU 类型体系（39 种 / 9 族；另有 4 种扩展类型）
 ├── dag_model.py           DagUnit / DagState 数据模型
 ├── task_decomposer.py     AIU 分解器（qwen3-32b）
 ├── aiu_registry.py        Schema-Driven 动态注册表（aius/*.yaml）
@@ -153,7 +155,7 @@ src/mms/bootstrap/                      Bootstrap v2（零 LLM）
 │   Step 1.5  项目文档扫描（CONTRIBUTING.md/.cursorrules → seed_absorber）
 │   Step 2    种子包注入（v2 copytree + v3.1 always_inject → shared/ + MEMORY_INDEX）
 │             ★ docs/memory/seed_packs/superpowers_sdlc（原始记忆层，默认 always_inject）
-│   Step 3    AST 骨架化：Python(ast) / Java·Go·TS(Tree-sitter，缺依赖则 Regex)
+│   Step 3    AST 骨架化：Python(ast) / Java·Go·TS·TSX(Tree-sitter，缺依赖则 Regex)
 │   Step 4    代码依赖图（depends_on / implements 边）
 │   Step 5    六路信号推断（Evaluation DAG：短路→冲突检测→加权融合）
 │   Step 6    生成 MEM-BOOT-*.md（v5.0 通用层 ID）
@@ -178,11 +180,15 @@ src/mms/core/indexer.py                 ★ Schema v5 增量索引器
   tree: universal layer → ObjectType → memories[]
   put/delete/update_stats 由 MarkdownRepository 写后钩子驱动
 
-assets/ontology_schema/                 YAML 本体定义 [Schema v5.0]
+assets/ontology_schema/                 YAML 本体定义 [Schema v5.0]（唯一来源；见 ontology_schema_readme.md）
 ├── objects/   Pattern / Decision / AntiPattern / BusinessFlow + 代码结构对象
 │   └── _memory_base.yaml  共享基础 Schema（模拟 Palantir Interface）
 ├── links/ functions/ actions/ rules/
 └── _config/   universal_layers.yaml / inference_rules.yaml / …
+
+assets/bootstrap_profiles/              信号权重模板库
+├── signal_weights.yaml   7 种权重 Profile（path/name/annotation/inheritance/import/signature）
+└── bootstrap_config_template.yaml   项目级配置模板
 
 src/mms/bootstrap/seed_packs/           v2 框架种子包（唯一来源；YAML + ast_overrides）
 ├── base/ spring_boot/ fastapi_sqlmodel/ python_django/
@@ -216,9 +222,9 @@ LLM 任务路由（当前统一）：
 
 ```
 src/mms/analysis/          代码静态分析
-├── ast_skeleton.py        多语言 AST 骨架化；Java/Go/TS 经 parsers factory
+├── ast_skeleton.py        多语言 AST 骨架化；Java/Go/TS/TSX 经 parsers factory
 ├── dep_sniffer.py         技术栈嗅探 + v3.1 always_inject 发现
-├── arch_check.py          架构约束扫描（6 条硬规则）
+├── arch_check.py          架构约束扫描（5 条硬规则：AC-1/2/3/4/6）
 ├── arch_resolver.py       层 → 文件路径解析
 ├── ast_diff.py            AST diff（接口契约变更检测）
 ├── doc_drift.py           文档漂移检测（postcheck Step 4）
@@ -287,21 +293,42 @@ docs/memory/seed_packs/superpowers_sdlc/   ★ 原始记忆层（obra/superpower
 
 ---
 
-### 横切：Tool Abstraction Layer
+### Layer 6：横切关注点
+
+本层是 Layer 1–5 共用的运行时底座，不单独构成一道 EP 工序。门控策略仍在 Layer 4；这里只提供被各层调用的原语。详见 [layer6_readme.md](src/mms/layer6_readme.md)。
 
 ```
-src/mms/agent_tools/                 ★ 工具抽象层（Sprint 2 新增）
-├── __init__.py            get_tool_registry() 入口
-├── registry.py            ToolRegistry（JSON Schema 注册 + 统一 call 接口）
-│   ├── register(ToolDef)  装饰器注册
-│   ├── call(name, **kw)   统一调用（捕获异常 → ToolResult）
-│   ├── get_schemas()      → OpenAI / 百炼 tools 格式描述
-│   └── get_system_prompt_section()  生成 System Prompt 工具说明段
-└── tools.py               4 个内置工具实现
+src/mms/agent_tools/                 Track B 工具抽象（Track A 不经过注册表）
+├── registry.py            ToolRegistry：JSON Schema + call() → ToolResult
+└── tools.py               4 个内置工具
     ├── tool_query_ontology  → memory/graph_resolver.hybrid_search
-    ├── tool_get_ast         → docs/memory/_system/ast_index.json 查询
-    ├── tool_dry_run_diff    → 语法 + 架构约束 + 安全扫描
-    └── tool_run_pytest      → subprocess pytest（结构化结果）
+    ├── tool_get_ast         → docs/memory/_system/ast_index.json
+    ├── tool_dry_run_diff    → 语法 + 架构约束 + 安全扫描（不落盘）
+    └── tool_run_pytest      → subprocess pytest
+    tool_finish 由 autonomous_runner 追加，不在 tools.py 注册
+
+src/mms/utils/                       配置 / 路径 / 校验 / 用量
+├── mms_config.py          config.yaml 单例，缺字段用内置默认值
+├── _paths.py              项目根（MMS_PROJECT_ROOT 优先）
+├── ep_parser.py           EP Markdown 解析（workflow/ep_parser 为垫片）
+├── validate.py / verify.py 记忆 Schema 与健康检查
+├── model_tracker.py       model_usage.jsonl（写入失败不阻断生成）
+└── ci_hook.py             pre-commit → mulan validate --changed-only
+
+src/mms/resilience/                  失败隔离（不是 Unit 的 3-Strike）
+├── retry.py               指数退避，耗尽抛 RetryExhaustedError
+├── circuit_breaker.py     CLOSED → OPEN → HALF_OPEN，circuit_state.json
+└── checkpoint.py          长任务断点 → _system/checkpoints/
+
+src/mms/observability/               系统事件（不记录生成出的业务代码）
+├── logger.py              alert_mulan.log，按天轮转，保留 30 天
+├── audit.py               audit.jsonl / access_log.jsonl
+├── incident.py            致命崩溃黑匣子
+└── tracer.py              轻量 trace id（不是 EPTracer）
+
+src/mms/trace/                       EP 级诊断（默认 Level 4；未 enable 时零开销）
+├── event.py / tracer.py / collector.py
+└── reporter.py            text / json / html（tkprof 风格）
 ```
 
 ---
@@ -333,7 +360,7 @@ mulan bootstrap [--root PATH] [--min-confidence 0.5] [--max-per-layer 10]
 ├─────────────────────────────────────────────────────────────────────┤
 │  Step 3   AST 骨架化（ast_skeleton.py → parsers factory）            │
 │    Python: 标准库 ast                                               │
-│    Java / Go / TypeScript: Tree-sitter（缺依赖自动 RegexFallback）   │
+│    Java / Go / TypeScript / TSX: Tree-sitter（缺依赖自动 RegexFallback）│
 │    fingerprint: parser-independent（双模式切换零漂移）               │
 │    → ast_index.json（file_path → {classes, methods, imports}）      │
 ├─────────────────────────────────────────────────────────────────────┤
@@ -342,14 +369,14 @@ mulan bootstrap [--root PATH] [--min-confidence 0.5] [--max-per-layer 10]
 ├─────────────────────────────────────────────────────────────────────┤
 │  Step 5   ★ Evaluation DAG — 六路信号推断（v5.0）                    │
 │                                                                     │
-│  Stage 1: Short-circuit Rules（inference_rules.yaml）                │
-│    命中即停止（confidence=0.85~0.98），覆盖主流框架明确类型            │
+│  Stage 1: AST Override Pass（seed_packs/{stack}/match_conditions.yaml）                │
+│    bases_contains / annotation_contains / name_suffix 命中即锁定层（confidence≈1.0）            │
 │    示例：@RestController → ADAPTER(0.98) / @Entity → DOMAIN(0.95)   │
 │                                                                     │
-│  Stage 2: YAML Override Pass（seed_packs/*/match_conditions.yaml）  │
-│    bases_contains / annotation_contains / name_suffix               │
-│    命中 → 直接锁定 layer + object_type（confidence=1.0）              │
-│    示例：bases_contains: "JpaRepository" → DOMAIN(1.0)              │
+│  Stage 2: Conflict Detection（gap < 0.15 且属已知冲突对）             │
+│    最高分与次高分差距 < 0.15 且属已知冲突对时                        │
+│    采用路径信号 tiebreaker，并标记 _ambiguous                        │
+│    示例：ADAPTER 与 DOMAIN 接近 → 依路径信号裁决                     │
 │                                                                     │
 │  Stage 3: 六路信号加权融合（未命中上述的类）                           │
 │    ┌────────────┬────────┬─────────────────────────────────────┐    │
@@ -565,6 +592,8 @@ created_at: 2026-05-06
 
 ### MDR 诊断基础设施
 
+告警、Incident 与 EP Trace 的实现归 [Layer 6](src/mms/layer6_readme.md)。Layer 4 在质量门控中消费这些记录，不另建一套日志。
+
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                 MDR（Mulan Diagnostic Repository）                   │
@@ -593,66 +622,39 @@ created_at: 2026-05-06
 mms/
 ├── cli.py                         CLI 入口（mulan <command>）
 ├── pyproject.toml
+├── layer1_readme.md … layer5_readme.md   Layer 1–5 架构说明
+├── src/mms/layer6_readme.md       Layer 6 横切关注点
 ├── .env.memory                    LLM API 密钥（gitignore）
 │
-├── src/mms/
-│   ├── agent_tools/               ★ Tool 抽象层（Sprint 2）
+├── src/mms/                       ★ 主线实现
+│   ├── agent_tools/               ★ Layer 6 工具抽象
 │   │   ├── registry.py            ToolRegistry（JSON Schema + 统一 call）
 │   │   └── tools.py               4 个内置工具实现
-│   │
 │   ├── ontology/                  动态本体注册表
-│   │   └── registry.py            OntologyRegistry
-│   │
 │   ├── bootstrap/                 Bootstrap v2（六路信号 + Tree-sitter）
 │   │   ├── signal_fusion.py / ontology_populator.py / schema_evolution.py
-│   │   ├── code_graph_builder.py / memory_seed_generator.py
-│   ├── workflow/                  EP 工作流（ep_runner Capability Router）
-│   ├── dag/                       DAG & AIU 引擎
-│   ├── execution/                 UnitRunner + Autonomous ReAct
+│   │   ├── v31_seed_installer.py / code_graph_builder.py / memory_seed_generator.py
+│   │   └── seed_packs/            ★ v2 框架种子包唯一来源
+│   ├── workflow/ / dag/ / execution/
 │   ├── memory/                    记忆图谱（经 MemoryRepository）
-│   │   ├── graph_resolver.py / injector.py / dream.py / private.py
-│   │   ├── entropy_scan.py / freshness_checker.py / memory_actions.py
-│   │   └── …
-│   ├── ports/                     ★ 存储中立端口
-│   │   ├── repository.py / projection.py / version_store.py / code_parser.py
-│   ├── adapters/                  ★ MarkdownRepository 等适配器
-│   │   └── markdown_repo.py
-│   ├── analysis/                  代码静态分析
-│   │   ├── ast_skeleton.py / dep_sniffer.py / arch_check.py
-│   │   ├── seed_absorber.py
-│   │   └── parsers/（protocol / factory / regex / tree_sitter）
-│   ├── providers/                 LLM 适配器（bailian ★ complete_with_tools）
-│   ├── diagnostics/               记忆图谱诊断（memory_viz + html_renderer）
-│   ├── observability/ resilience/ trace/
-│   ├── core/                      sanitize / writer / reader / indexer(v5)
-│   └── utils/                     mms_config / validate / verify / _paths / …
+│   ├── ports/ / adapters/         存储中立端口 + MarkdownRepository（当前唯一后端）
+│   ├── analysis/                  静态分析 + parsers（tree_sitter / regex）
+│   ├── providers/                 仅百炼（bailian.py + factory）
+│   ├── diagnostics/ core/
+│   ├── utils/ resilience/ observability/ trace/   ★ Layer 6
 │
-├── docs/memory/
-│   ├── MEMORY_INDEX.json          ★ 唯一运行时索引（Schema v5：layer → ObjectType）
-│   ├── shared/                    共享记忆（universal layer 目录）
-│   │   └── CC/ PLATFORM/ …        （Bootstrap / promote 后自动填充）
-│   ├── seed_packs/                种子记忆（多语言 + 横切 + superpowers_sdlc 原始层）
-│   │   └── superpowers_sdlc/      always_inject：AD/PAT/SKL-SP-* → shared/
-│   ├── _system/                   config.yaml / ast_index.json / routing/ …
-│   │   └── memory_index.deprecated.json  （旧索引 tombstone，指向 MEMORY_INDEX.json）
-│   ├── private/                   EP 私有工作区 + 诊断数据
-│   └── templates/
+├── assets/ontology_schema/        ★ 本体 Schema 唯一来源（v5.0 YAML）
+├── docs/memory/                   ★ 运行时记忆库
+│   ├── MEMORY_INDEX.json          唯一运行时索引（Schema v5）
+│   ├── shared/ / private/ / templates/
+│   ├── seed_packs/                运行时/横切种子（含 superpowers_sdlc）
+│   └── _system/                   config.yaml / ast_index.json / …
 │
-├── docs/plans/modernization/      ★ Phase 0–5 执行计划与验收记录
-├── scripts/
-│   ├── migrate_index_v5.py        幂等重建 MEMORY_INDEX.json
-│   ├── migrate_fingerprints.py    Bootstrap fingerprint 迁移
-│   └── benchmark_baseline.py      现代化基线采集
-├── benchmarks/                    Phase 0 固定查询集与基线 JSON
+├── docs/plans/modernization/      Phase 0–5 执行计划与验收记录
+├── scripts/                       migrate_index_v5 / migrate_fingerprints / …
+├── benchmarks/ / benchmark/       现代化基线 + Benchmark v2
 ├── spike/memoria_poc/REPORT.md    Memoria No-Go 决策报告（实验代码已移除）
-├── benchmark/                     Benchmark v2（L1/L2/L3）
-└── tests/
-    ├── fixtures/                  spring-boot / go-gin / python-fastapi / nestjs
-    ├── test_memory_ports.py / test_markdown_repository.py / test_ports_contract.py
-    ├── test_index_v5.py / test_gc_loop.py / test_graph_cache.py
-    ├── test_v31_seed_installer.py ★ always_inject / process gates
-    ├── test_tree_sitter_extraction.py / test_fingerprint_stability.py
-    └── test_*.py
+└── tests/                         主线测试（含 ports / tree_sitter / memoria 边界）
 ```
 
 ---
@@ -665,9 +667,8 @@ mms/
 git clone https://github.com/allengaoo/mms.git ~/code/mms
 cd ~/code/mms
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-# 可选：启用 Tree-sitter 三语言 grammar（Java/Go/TypeScript）
-pip install -e ".[tree_sitter]"
+# 开发环境：含 pytest 等；Tree-sitter 建议一并安装（CI 亦安装 mulan[tree_sitter]）
+pip install -e ".[dev,tree_sitter]"
 mulan --help
 ```
 
@@ -822,10 +823,13 @@ mulan ast-diff
 ## 测试
 
 ```bash
-pytest tests/ -v --ignore=tests/benchmark --ignore=tests/dag --ignore=tests/integration --ignore=tests/execution --ignore=tests/eval  # 全量
+# CI 同款：Tree-sitter 依赖 + 主回归
+pip install -e ".[dev,tree_sitter]"
+pytest tests/ -v --ignore=tests/benchmark --ignore=tests/dag --ignore=tests/integration --ignore=tests/execution --ignore=tests/eval
 pytest tests/ -m "not slow and not integration"       # 快速单元测试
 pytest tests/integration/ -m integration              # 集成测试（真实 CLI）
 pytest tests/ --cov=src/mms --cov-report=html
+# 缺 Tree-sitter 时相关用例会 importorskip；marker: requires_tree_sitter
 ```
 
 ### 现代化相关新增测试（2026-07）
@@ -835,7 +839,7 @@ pytest tests/ --cov=src/mms --cov-report=html
 | 端口契约 | `test_memory_ports.py` / `test_ports_contract.py` / `test_no_bypass_writes.py` | front-matter 往返、Repository 契约、禁止绕过写入 |
 | 索引 / GC | `test_index_v5.py` / `test_gc_loop.py` / `test_graph_cache.py` | v5 索引钩子、LFU 闭环、跨实例缓存失效 |
 | Tree-sitter | `test_tree_sitter_extraction.py` / `test_parser_dispatch.py` / `test_fingerprint_stability.py` / `test_tree_sitter_fallback.py` | 三语言+tsx 提取、分发、探测失败降级、fingerprint 一致 |
-| 存储边界 | `test_memory_backend_boundary.py` | Memoria No-Go：仅 markdown 后端；拒绝 memoria |
+| 存储边界 | `test_memory_backend_boundary.py` | Memoria No-Go：仅 markdown 后端；拒绝 memoria；无 memoria 适配器模块 |
 | v3.1 原始记忆 | `test_v31_seed_installer.py` | `always_inject` 发现、写入 shared、索引更新、流程门禁加载 |
 
 既有 Layer 2 / Bootstrap / Diagnostics / Autonomous Runner 测试集仍为回归基线。
@@ -867,13 +871,13 @@ gc:
     gamma: 0.3     # 图结构重要性（in-degree）
 
 analysis:
-  use_tree_sitter: true                 # Java/Go/TS 默认 Tree-sitter；缺依赖自动降级
+  use_tree_sitter: true                 # Java/Go/TS/TSX 默认 Tree-sitter；缺依赖自动 Regex 降级
   tree_sitter_languages: [java, go, typescript, tsx]
 
 # 弹性工具链配置
 agent:
   execution_mode: "pipeline"        # pipeline | autonomous | auto
-  autonomous_models: []             # 支持 Tool-Calling 的模型名
+  autonomous_models: ["qwen3-32b"]  # 支持 Tool-Calling 的模型名（Track B）
   max_autonomous_turns: 10
   autonomous_token_budget: 80000
   autonomous_timeout: 600

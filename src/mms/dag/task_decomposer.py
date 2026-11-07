@@ -12,7 +12,7 @@ task_decomposer.py — 任务分解器（AIU 序列生成）
           无 LLM 调用，零延迟，100% 确定性，覆盖约 70% 的常见开发任务。
 
   阶段 2  LLM 兜底（仅在 RBO miss 时触发）:
-          RBO 无法分解时，调用 qwen3-coder-next 分解。
+          RBO 无法分解时，调用 qwen3-32b 分解。
           输入：任务描述 + AIU 类型列表。
           输出：JSON {steps: [{aiu_type, description, target_files, depends_on}]}。
 
@@ -380,7 +380,7 @@ class TaskDecomposer:
         confidence: float,
     ) -> Tuple[List[AIUStep], float]:
         """
-        LLM 兜底分解。调用 qwen3-coder-next 分解任务。
+        LLM 兜底分解。调用 qwen3-32b 分解任务。
 
         Returns:
             (steps, confidence)

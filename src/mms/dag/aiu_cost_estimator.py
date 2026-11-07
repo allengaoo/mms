@@ -99,6 +99,20 @@ AIU_BASE_COST: Dict[str, int] = {
     AIUType.TEST_ADD_UNIT.value:            3000,
     AIUType.TEST_ADD_INTEGRATION.value:     4000,
     AIUType.DOC_SYNC.value:                 1500,
+    # 族 G：分布式协调类
+    AIUType.SAGA_ADD_STEP.value:            6000,
+    AIUType.SAGA_ADD_COMPENSATOR.value:     3000,
+    AIUType.OUTBOX_ADD_MESSAGE.value:       2500,
+    AIUType.IDEMPOTENCY_ADD_KEY.value:      2000,
+    # 族 H：治理与合规类
+    AIUType.RBAC_ADD_PERMISSION.value:      2000,
+    AIUType.RBAC_ADD_ROLE.value:            2500,
+    AIUType.AUDIT_ADD_TRAIL.value:          1500,
+    AIUType.TENANT_ADD_ISOLATION.value:     3000,
+    # 族 I：可观测性类
+    AIUType.METRIC_ADD_COUNTER.value:       1200,
+    AIUType.TRACE_ADD_SPAN.value:           1500,
+    AIUType.ALERT_ADD_RULE.value:           1800,
 }
 
 # 层间传播代价权重（修改这层时，其依赖层额外增加的 token 消耗比例）

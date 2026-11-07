@@ -23,7 +23,7 @@ EPTracer 负责管理单个 EP 的完整追踪生命周期：
     if tracer:
         tracer.record_llm(
             step="unit_run", unit_id="U1",
-            model="qwen3-coder-next",
+            model="qwen3-32b",
             tokens_in=896, tokens_out=1204,
             elapsed_ms=8400, attempt=1,
             llm_result="ok",

@@ -845,7 +845,7 @@ def cmd_private(args: argparse.Namespace) -> int:
 def cmd_reset_circuit(args: argparse.Namespace) -> int:
     from mms.resilience.circuit_breaker import CircuitBreaker
 
-    models = ["qwen3-32b", "qwen3-coder-next"]
+    models = ["qwen3-32b"]
     if args.model:
         models = [args.model]
 
@@ -1008,7 +1008,7 @@ def build_parser() -> argparse.ArgumentParser:
     # usage — 模型使用统计
     p_usage = sub.add_parser(
         "usage",
-        help="模型调用统计：查看 qwen3-32b / qwen3-coder-next 等模型的使用量、Token 消耗和场景分布",
+        help="模型调用统计：查看 qwen3-32b 等模型的使用量、Token 消耗和场景分布",
     )
     p_usage.add_argument(
         "--since", type=int, default=7, metavar="DAYS",

@@ -6,7 +6,7 @@ Feature flag 控制，默认关闭。通过环境变量或 config.yaml 开启：
   或 config.yaml: runner.enable_internal_review: true
 
 工作流：
-  Coder（qwen3-coder-next）生成代码 Diff
+  Coder（qwen3-32b）生成代码 Diff
     → Reviewer（qwen3-32b）审查违规（依据注入的 Ontology + AC）
     → 若发现违规 → 生成修改建议 → 打回 Coder 重写（最多 N 轮）
     → 通过 or 超次数 → 返回最终内容

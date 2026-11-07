@@ -14,6 +14,10 @@ _meta:
   version: "5.0"
   note: "非独立 ObjectType，供 Pattern/Decision/AntiPattern/BusinessFlow 继承"
 
+# 继承此基础 Schema 的 ObjectType 所属的本体元层（供 ObjectTypeRegistry 分层归类）
+# L2_memory_graph = 记忆图谱层；子类无需重复声明顶层 layer。
+meta_layer: L2_memory_graph
+
 # ── 所有记忆对象共享的基础属性 ──────────────────────────────────────────────────
 base_properties:
 

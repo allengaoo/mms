@@ -71,9 +71,30 @@ src/docs/memory/_system/model_usage.jsonl
 skills-lock.json
 docs/memory/_system/ep_run/
 
-# 测试与评估代码（不入库）
-benchmark/
-tests/
+# 项目文档与本地记忆语料（不入库）
+/docs/
 
-# 临时文档与中间文件
+# 测试用例（不入库）
+/tests/
+/conftest.py
+backend/app/test.py
+
+# 辅助 README（根目录 README.md 仍入库）
+layer*_readme.md
+*_readme.md
 suggestions.md
+/spike/
+
+# benchmark（不入库）
+/benchmark/
+/benchmarks/
+/.benchmarks/
+scripts/benchmark_*.py
+
+# 密钥与凭证（.env.example 只保留占位符）
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+credentials.json
+secrets.json

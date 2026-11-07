@@ -17,8 +17,8 @@ observability/logger.py — Mulan 全局告警日志（系统心电图）
     from mms.observability.logger import alert_info, alert_fatal, alert_circuit
 
     alert_info("cli", "Mulan 引擎启动完毕，加载配置 config.yaml")
-    alert_fatal("circuit_breaker", "熔断器开路 — qwen3-coder-next 连续失败 3 次")
-    alert_circuit("qwen3-coder-next", "CLOSED", "OPEN", "连续失败 3 次")
+    alert_fatal("circuit_breaker", "熔断器开路 — qwen3-32b 连续失败 3 次")
+    alert_circuit("qwen3-32b", "CLOSED", "OPEN", "连续失败 3 次")
 """
 
 from __future__ import annotations
@@ -106,7 +106,7 @@ def alert_circuit(
     记录熔断器状态转移事件（专用接口，格式固定）。
 
     Args:
-        model_name: 模型名（如 "qwen3-coder-next"）
+        model_name: 模型名（如 "qwen3-32b"）
         old_state:  转移前状态（CLOSED / OPEN / HALF_OPEN）
         new_state:  转移后状态
         reason:     触发原因（如 "连续失败 3 次"）

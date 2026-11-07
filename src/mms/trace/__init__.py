@@ -19,7 +19,7 @@ trace — MMS 诊断追踪模块
   # 各模块中（tracer 可为 None，零开销）
   tracer = get_tracer("EP-126")
   if tracer:
-      tracer.record_llm(step="unit_run", model="qwen3-coder-next", ...)
+      tracer.record_llm(step="unit_run", model="qwen3-32b", ...)
 """
 
 from .event import (

@@ -40,6 +40,36 @@ _ACTIONS_DIR  = _ONTOLOGY_DIR / "actions"
 _logger = logging.getLogger(__name__)
 
 
+# ─── 受限 eval 沙箱（用于 validation_rules 求值）────────────────────────────
+# 规则 YAML 是"声明式"表达式，会用到 len/str/all/any 等内置；若沙箱不提供这些，
+# 求值会抛 NameError 并（旧实现）被静默当作通过，导致规则形同虚设。
+# 这里显式注入安全内置，并把"求值失败"降级为 warning，使其可见而非静默通过。
+_SAFE_BUILTINS: Dict[str, Any] = {
+    "len": len, "str": str, "int": int, "float": float, "bool": bool,
+    "all": all, "any": any, "abs": abs, "sorted": sorted, "min": min,
+    "max": max, "set": set, "list": list, "dict": dict, "tuple": tuple,
+    "isinstance": isinstance, "Path": Path,
+}
+
+# 规则中允许的大写布尔运算符（YAML 书写习惯）→ Python 运算符
+_BOOL_OP_NORMALIZE = ((re.compile(r"\bOR\b"), "or"), (re.compile(r"\bAND\b"), "and"))
+
+
+def _safe_eval_check(check: str, instance: dict) -> "tuple[bool, Optional[str]]":
+    """在受限沙箱内求值一条 validation_rule 的 check 表达式。
+
+    Returns:
+        (passed, error)：error 非 None 表示表达式无法求值（语法错误 / 未知名）。
+    """
+    expr = check
+    for pat, repl in _BOOL_OP_NORMALIZE:
+        expr = pat.sub(repl, expr)
+    try:
+        return bool(eval(expr, {"__builtins__": _SAFE_BUILTINS}, instance)), None  # noqa: S307
+    except Exception as exc:  # 语法错误 / 未知名称 / 属性缺失
+        return False, f"{type(exc).__name__}: {exc}"
+
+
 # ─── YAML 加载（与 link_registry.py 保持一致）────────────────────────────────
 
 def _load_yaml(path: Path) -> dict:
@@ -92,9 +122,35 @@ class ObjectTypeDef:
     validation_rules: List[ValidationRule] = field(default_factory=list)
 
     @classmethod
-    def from_yaml(cls, data: dict) -> "ObjectTypeDef":
+    def from_yaml(cls, data: dict, base_dir: Optional[Path] = None) -> "ObjectTypeDef":
+        """从 YAML 数据构造 ObjectTypeDef。
+
+        支持两代 schema：
+          - v1.x：顶层 `properties`，独立 ObjectType（自带顶层 `layer`）
+          - v5.0：`extends: "_memory_base"` + `specific_properties`，
+                  基础属性来自被继承的 base schema（`base_properties` + `base_edge_fields`），
+                  且通常不声明顶层 `layer`（由 base schema 的 `meta_layer` 提供）。
+        """
+        # 1) 收集自身属性：v1 的 properties + v5 的 specific_properties（后者优先）
+        raw_props: Dict[str, Any] = {}
+        raw_props.update(data.get("properties") or {})
+        raw_props.update(data.get("specific_properties") or {})
+
+        # 2) 解析继承：合并 base schema 的基础属性/边字段，子类字段覆盖父类
+        layer = str(data.get("layer", ""))
+        extends = data.get("extends")
+        if extends and base_dir is not None:
+            base = cls._resolve_base_schema(base_dir, str(extends))
+            merged: Dict[str, Any] = {}
+            merged.update(base.get("base_properties") or {})
+            merged.update(base.get("base_edge_fields") or {})
+            merged.update(raw_props)
+            raw_props = merged
+            if not layer:
+                layer = str(base.get("meta_layer", ""))
+
         props: Dict[str, PropertyDef] = {}
-        for pname, pdef in (data.get("properties") or {}).items():
+        for pname, pdef in raw_props.items():
             if not isinstance(pdef, dict):
                 continue
             props[pname] = PropertyDef(
@@ -112,7 +168,8 @@ class ObjectTypeDef:
             if isinstance(r, dict) and r.get("rule_id"):
                 rules.append(ValidationRule(
                     rule_id=r["rule_id"],
-                    description=r.get("description", ""),
+                    # v5 使用 message 字段，v1 使用 description；两者兼容
+                    description=str(r.get("description") or r.get("message") or ""),
                     check=r.get("check", "True"),
                     severity=r.get("severity", "error"),
                 ))
@@ -120,7 +177,7 @@ class ObjectTypeDef:
         return cls(
             id=str(data.get("id", "")),
             label=str(data.get("label", "")),
-            layer=str(data.get("layer", "")),
+            layer=layer,
             version=str(data.get("version", "1.0")),
             description=str(data.get("description", "")),
             primary_key=str(data.get("primary_key", "id")),
@@ -131,6 +188,22 @@ class ObjectTypeDef:
             related_actions=list(data.get("related_actions") or []),
             validation_rules=rules,
         )
+
+    @staticmethod
+    def _resolve_base_schema(base_dir: Path, name: str) -> dict:
+        """解析 extends 指向的 base schema（如 "_memory_base" → objects/_memory_base.yaml）。
+
+        找不到时返回空 dict（不阻断加载）。
+        """
+        candidates = [base_dir / f"{name}.yaml", base_dir / name]
+        for path in candidates:
+            try:
+                if path.is_file():
+                    return _load_yaml(path) or {}
+            except Exception:
+                _logger.debug("base schema 解析失败: %s", path)
+        _logger.debug("未找到 base schema: %s（extends=%s）", base_dir, name)
+        return {}
 
 
 @dataclass
@@ -286,7 +359,7 @@ class ObjectTypeRegistry:
             data = _load_yaml(yaml_file)
             if not data.get("id"):
                 continue
-            ot = ObjectTypeDef.from_yaml(data)
+            ot = ObjectTypeDef.from_yaml(data, base_dir=self._dir)
             self._types[ot.id] = ot
             _logger.debug("已加载 ObjectType: %s", ot.id)
 
@@ -344,10 +417,14 @@ class ObjectTypeRegistry:
 
         # validation_rules 校验
         for rule in ot.validation_rules:
-            try:
-                passed = bool(eval(rule.check, {"__builtins__": {}}, instance))  # noqa: S307
-            except Exception:
-                passed = True  # 表达式求值失败时宽松处理
+            passed, eval_error = _safe_eval_check(rule.check, instance)
+            if eval_error is not None:
+                # 表达式无法求值（语法错误 / 未知名）：降级为 warning，不再静默通过
+                warnings.append(
+                    f"[{rule.rule_id}] 规则无法求值，已跳过：{eval_error}"
+                    f"（check={rule.check!r}）"
+                )
+                continue
             if not passed:
                 msg = f"[{rule.rule_id}] {rule.description}"
                 if rule.severity == "error":

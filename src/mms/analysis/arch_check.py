@@ -1,10 +1,11 @@
 """
 arch_check.py — MDP 架构约束机械检查器
 
-按照 AGENTS.md §3 中定义的 6 条红线（AC-1 ~ AC-6）对代码进行静态扫描。
+对代码进行静态扫描，当前实现 5 条红线：AC-1 / AC-2 / AC-3 / AC-4 / AC-6。
+注意：AC-5 目前在本仓库中无定义、未实现（编号保留以兼容既有引用与 EP-023）。
 
 用法:
-  python3 scripts/mms/arch_check.py                  # 扫描全部约束
+  python3 scripts/mms/arch_check.py                  # 扫描全部已实现约束
   python3 scripts/mms/arch_check.py --layer           # AC-1: 层隔离（infrastructure 直接 import）
   python3 scripts/mms/arch_check.py --ctx             # AC-2: Service 方法首参 SecurityContext
   python3 scripts/mms/arch_check.py --audit           # AC-3: WRITE 方法必须调 AuditService.log
@@ -272,6 +273,7 @@ def main() -> int:
 
     run_all = not any([args.layer, args.ctx, args.audit, args.envelope, args.worker])
 
+    # 说明：AC-5 未实现（见模块 docstring），故此处不含该项，编号保留 AC-6 以免改动既有引用。
     checks: List[Tuple] = [
         ("AC-1 层隔离",             check_layer_isolation,  args.layer    or run_all),
         ("AC-2 SecurityContext",    check_security_context, args.ctx      or run_all),

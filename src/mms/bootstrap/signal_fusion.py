@@ -49,10 +49,16 @@ MEMORY_NODE_TYPES = {
 _PROFILES_YAML = Path(__file__).resolve().parents[3] / "assets" / "bootstrap_profiles" / "signal_weights.yaml"
 
 # 默认基准权重（不依赖全局可变状态，仅用于无 profile 时的 fallback）
+# 注意：signature 为第 6 路信号，默认 0.00（关闭），需由 profile 或 overrides 显式激活；
+# 必须在此声明，否则 profile/overrides 中新增的键会在合并时被静默丢弃。
 _DEFAULT_WEIGHTS: Dict[str, float] = {
     "path": 0.25, "name": 0.25, "annotation": 0.30,
     "inheritance": 0.10, "import": 0.10,
+    "signature": 0.00,
 }
+
+# 合法信号键集合：profile/overrides 只能设置这些键，避免拼写错误静默写入无效字段
+_KNOWN_SIGNALS: frozenset = frozenset(_DEFAULT_WEIGHTS.keys())
 
 # YAML 文件只读缓存（内容不可变，进程生命周期内安全）
 _profiles_cache: Optional[Dict[str, Any]] = None
@@ -95,13 +101,15 @@ def get_signal_weights(
     if profile and profile in profiles:
         tmpl = profiles[profile].get("weights", {})
         if tmpl:
-            for k in weights:
-                if k in tmpl:
-                    weights[k] = float(tmpl[k])
+            # 遍历 profile 定义的键，允许其覆盖/新增默认权重（如 signature）
+            for k, v in tmpl.items():
+                if k in _KNOWN_SIGNALS:
+                    weights[k] = float(v)
 
     if overrides:
         for k, v in overrides.items():
-            if k in weights:
+            # 仅接受已知信号键，防止拼写错误静默写入无效字段
+            if k in _KNOWN_SIGNALS:
                 weights[k] = float(v)
 
     total = sum(weights.values())

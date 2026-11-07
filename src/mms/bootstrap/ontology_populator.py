@@ -374,6 +374,8 @@ def bootstrap_project(
 
         if effective_profile:
             log(f"  使用信号权重模板: {effective_profile}")
+        # 记录实际生效的权重 profile（供 Phase 8 schema 演进报告使用）
+        report.weights_profile_used = effective_profile or "base"
 
         inference_results = infer_all(
             ast_index=ast_index,
@@ -486,13 +488,12 @@ def bootstrap_project(
             evo_stats = BootstrapRunStats(
                 run_id=str(_uuid.uuid4())[:8],
                 project_path=str(root),
-                weights_profile=report.weights_profile_used
-                    if hasattr(report, "weights_profile_used") else "base",
+                weights_profile=report.weights_profile_used or "base",
                 total_files=report.files_scanned,
                 total_classes=report.classes_found,
                 memories_generated=report.memories_generated,
                 memories_archived=len(gc_archived_list),
-                inferences=inferences if "inferences" in dir() else {},
+                inferences=inference_results,
                 memory_files=mem_paths,
             )
             log_p, md_p = record_bootstrap_run(

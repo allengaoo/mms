@@ -7,7 +7,7 @@ aiu_registry.py — AIU 类型动态注册表（Phase 5 + Schema-Driven OCP 扩�
   新增 AIU 类型：在 schemas/aius/ 添加 YAML 文件，不改 Python 源码。
 
 架构（双轨并行）：
-  AIUType Enum（内置 43 种）→ 被 AIURegistry 包裹（Enum 兜底）
+  AIUType Enum（内置 39 种）→ 被 AIURegistry 包裹（Enum 兜底）
   YAML 合约文件（schemas/aius/*.yaml）→ 提供完整 input_schema 和 validation_rules
   YAML 扩展文件（aiu_types_extended.yaml）→ 轻量扩展（向后兼容）
 

@@ -6,7 +6,7 @@ MMS 模型使用统计追踪器（Model Usage Tracker）
 
 记录字段：
   ts          — ISO-8601 时间戳（UTC）
-  model       — 模型名称，如 qwen3-32b, qwen3-coder-next
+  model       — 模型名称，如 qwen3-32b
   provider    — 适配器类型，如 bailian, claude
   task_type   — 使用场景，如 mms_inject, mms_distill（自动检测）
   prompt_tok  — 输入 token 数（None = 不支持）

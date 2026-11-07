@@ -23,7 +23,7 @@ trace/collector.py — 全局 Tracer 注册表（进程级单例）
             tracer.record_llm(
                 step="unit_run",
                 unit_id=unit_id,
-                model="qwen3-coder-next",
+                model="qwen3-32b",
                 tokens_in=estimate_tokens(prompt),
                 tokens_out=estimate_tokens(result),
                 elapsed_ms=elapsed,

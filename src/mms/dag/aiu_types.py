@@ -9,7 +9,7 @@ AIU 是木兰代码生成的最小可执行单元，类比数据库查询优化�
   2. 层级亲和：每种 AIU 类型有 layer_affinity，指示它倾向影响哪些记忆层
   3. 可扩展：新增类型只需在枚举和 AIU_META 中添加条目
 
-AIU 分类（9 大族，43 种）：
+AIU 分类（9 大族，39 种；另有 4 种扩展类型）：
   族 A: 结构定义类（Schema Operators）      — A1-A6    [DOMAIN, ADAPTER]
   族 B: 逻辑流控制类（Control Flow）         — B1-B5    [DOMAIN, APP]
   族 C: 数据读写类（Data Access）            — C1-C5    [ADAPTER]
@@ -39,7 +39,7 @@ from typing import Dict, List, Optional, Tuple
 
 class AIUType(str, Enum):
     """
-    28 种原子意图单元类型。
+    39 种原子意图单元类型（9 族；另有 4 种扩展类型）。
     命名规则：{族}_{动作}_{对象}
     """
 
