@@ -22,6 +22,8 @@ freshness_checker.py — 记忆新鲜度检测器（Phase 4-A）
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import hashlib
 import sys
 from dataclasses import dataclass, field
@@ -105,7 +107,7 @@ class FreshnessChecker:
         repository: Optional[MemoryRepository] = None,
     ) -> None:
         self._memory_root = memory_root
-        memory_dir = memory_root or (_ROOT / "docs" / "memory")
+        memory_dir = memory_root or (resolve_memory_root())
         self._repository = repository or get_repository(memory_root=memory_dir)
         self._graph = None
 

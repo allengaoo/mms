@@ -19,6 +19,8 @@ dream.py — MMS autoDream：自动知识萃取引擎
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import re
 import subprocess
@@ -42,7 +44,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 _DREAM_DIR = _MEMORY_ROOT / "private" / "dream"
 _EP_DIR = _ROOT / "docs" / "execution_plans"
 

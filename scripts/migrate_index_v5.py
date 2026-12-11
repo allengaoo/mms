@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import argparse
 import json
 from pathlib import Path
@@ -13,7 +15,7 @@ from mms.core.writer import atomic_write_json
 
 
 def rebuild(project_root: Path) -> dict:
-    memory_root = project_root.resolve() / "docs" / "memory"
+    memory_root = resolve_memory_root(project_root.resolve())
     shared_root = memory_root / "shared"
     repository = MarkdownRepository(memory_root)
     records = [
@@ -44,7 +46,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
-    index_path = args.project_root / "docs" / "memory" / "MEMORY_INDEX.json"
+    index_path = resolve_memory_root(args.project_root) / "MEMORY_INDEX.json"
     before = index_path.read_bytes() if index_path.exists() else None
     index = rebuild(args.project_root)
     after = index_path.read_bytes()

@@ -19,6 +19,8 @@ task_matcher.py — 任务相似度匹配器（MMS 三级检索漏斗 · 第一�
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import re
 from dataclasses import dataclass, field, asdict
@@ -27,7 +29,7 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any
 
 _ROOT = Path(__file__).resolve().parents[2]
-_SYSTEM_DIR = _ROOT / "docs" / "memory" / "_system"
+_SYSTEM_DIR = resolve_memory_root() / "_system"
 _HISTORY_FILE = _SYSTEM_DIR / "task_history.jsonl"
 
 # ── 停用词（过滤噪音，避免降低区分度） ───────────────────────────────────────
@@ -130,7 +132,7 @@ class TaskMatcher:
     ) -> None:
         if history_file is None:
             root = project_root or Path.cwd()
-            self.history_file = root / "docs" / "memory" / "_system" / "task_history.jsonl"
+            self.history_file = resolve_memory_root(root) / "_system" / "task_history.jsonl"
         else:
             self.history_file = history_file
         self.history_top_x = history_top_x

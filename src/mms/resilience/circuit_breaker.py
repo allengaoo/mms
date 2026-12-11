@@ -21,6 +21,7 @@
   OPEN → HALF_OPEN:   WARN  — 正在尝试恢复
   HALF_OPEN → CLOSED: INFO  — 熔断器已恢复
 """
+from mms.utils._paths import memory_root as resolve_memory_root
 import datetime
 import json
 from pathlib import Path
@@ -37,7 +38,7 @@ R = TypeVar("R")
 try:
     from mms.utils._paths import DOCS_MEMORY as _MEMORY_ROOT  # type: ignore[import]
 except ImportError:
-    _MEMORY_ROOT = Path(__file__).resolve().parent.parent / "docs" / "memory"
+    _MEMORY_ROOT = Path(__file__).resolve().parents[3] / "docs" / "memory"
 
 _DEFAULT_STATE_FILE = _MEMORY_ROOT / "_system" / "circuit_state.json"
 

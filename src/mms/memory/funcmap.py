@@ -20,6 +20,8 @@ funcmap.py — 函数签名索引生成器（Code Structure Dimension）
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import ast
 import argparse
 import re
@@ -29,7 +31,7 @@ from pathlib import Path
 from typing import List, NamedTuple, Optional
 
 _ROOT = Path(__file__).resolve().parents[2]
-_OUTPUT = _ROOT / "docs" / "memory" / "_system" / "mms.memory.funcmap.md"
+_OUTPUT = resolve_memory_root() / "_system" / "mms.memory.funcmap.md"
 
 _BACKEND_DIRS = [
     ("backend/app/services", "后端 Service 层"),

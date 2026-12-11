@@ -21,6 +21,7 @@
   # 中断后：
   python scripts/memory_distill.py --ep EP-108 --resume MMS-20260411-a1b2c3
 """
+from mms.utils._paths import memory_root as resolve_memory_root
 import datetime
 import json
 from pathlib import Path
@@ -29,7 +30,7 @@ from typing import Any, Dict, List, Optional
 try:
     from mms.utils._paths import DOCS_MEMORY as _MEMORY_ROOT  # type: ignore[import]
 except ImportError:
-    _MEMORY_ROOT = Path(__file__).resolve().parent.parent / "docs" / "memory"
+    _MEMORY_ROOT = Path(__file__).resolve().parents[3] / "docs" / "memory"
 
 _CHECKPOINT_DIR = _MEMORY_ROOT / "_system" / "checkpoints"
 

@@ -17,6 +17,8 @@ atomicity_check.py — MMS Unit 原子性验证器
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import argparse
 import json
 import sys
@@ -29,7 +31,7 @@ _HERE = Path(__file__).resolve().parent
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]  # 项目根（/Users/.../mms）
 
 # code_graph.json 路径（由 code_graph_builder 生成，位于项目根下）
-_CODE_GRAPH_PATH = _PROJECT_ROOT / "docs" / "memory" / "_system" / "code_graph.json"
+_CODE_GRAPH_PATH = resolve_memory_root(_PROJECT_ROOT) / "_system" / "code_graph.json"
 
 try:
     import sys as _sys
@@ -61,6 +63,8 @@ _LAYER_PREFIX: Dict[str, str] = {
     "frontend/src/stores":          "L4_application",
     "scripts/mms":                  "L4_application",
     "docs/memory":                  "docs",
+    "ontology/instances":           "docs",
+    "ontology/schema":              "docs",
     "docs/architecture":            "docs",
     "docs/execution_plans":         "docs",
     "backend/tests":                "testing",

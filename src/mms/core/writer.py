@@ -18,16 +18,18 @@ import os
 import tempfile
 from pathlib import Path
 
-# SanitizationGate 对 docs/memory/ 路径下的文件强制生效
-_MEMORY_PATH_MARKER = str(Path("docs") / "memory")
-
-
 def _should_sanitize(path: Path) -> bool:
-    """判断路径是否属于记忆库，需要脱敏扫描"""
+    """判断路径是否属于记忆库，需要脱敏扫描。"""
     if os.environ.get("MMS_SANITIZE_DISABLE") == "1":
         return False
-    path_str = str(path)
-    return _MEMORY_PATH_MARKER in path_str or "shared" in path_str
+    try:
+        from mms.utils._paths import is_memory_instance_path
+        if is_memory_instance_path(path):
+            return True
+    except ImportError:
+        pass
+    path_str = str(path).replace("\\", "/")
+    return "docs/memory" in path_str or "shared" in path_str
 
 
 def atomic_write(path, content: str, encoding: str = "utf-8") -> None:

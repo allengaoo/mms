@@ -22,8 +22,11 @@ MMS Synthesizer — LLM 意图合成器（v2.2，三级检索漏斗）
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
@@ -44,7 +47,7 @@ _E2E_CONTEXT_LINES = 12     # e2e 降级扫描时的上下文行数
 
 def _get_paths(project_root: Optional[Path] = None) -> dict:
     root = project_root or Path.cwd()
-    memory_root = root / "docs" / "memory"
+    memory_root = resolve_memory_root(root)
     system_dir = memory_root / "_system"
     return {
         "root": root,
@@ -222,6 +225,7 @@ def synthesize(
     refresh_maps: bool = False,
     author: Optional[str] = None,
     project_root: Optional[Path] = None,
+    pin_ids: Optional[List[str]] = None,
 ) -> str:
     """
     核心合成函数（v3.0，架构图谱 + 三级检索漏斗）。
@@ -237,6 +241,7 @@ def synthesize(
         refresh_maps:       True 时在合成前自动刷新 codemap + funcmap 快照
         author:             任务提交者标识（用于个人历史优先检索，可选）
         project_root:       项目根目录（可选）
+        pin_ids:            继续同一单元时优先保留的记忆 id，仍受 top_k 限制
 
     返回：
         结构化的 Cursor 起手提示词字符串
@@ -285,7 +290,7 @@ def synthesize(
         # 图遍历：通过文件 + 意图层的 hot_memories 找到关联记忆
         try:
             import yaml  # type: ignore[import]
-            layers_path = _HERE.parent.parent / "docs" / "memory" / "_system" / "routing" / "layers.yaml"
+            layers_path = resolve_memory_root() / "_system" / "routing" / "layers.yaml"
             layers_data = yaml.safe_load(layers_path.read_text(encoding="utf-8")) or {} if layers_path.exists() else {}
             layer_hot_mems: List[str] = layers_data.get("layers", {}).get(arch_layer, {}).get("hot_memories", [])
         except Exception:  # noqa: BLE001
@@ -370,7 +375,10 @@ def synthesize(
     memory_cfg = cfg.get("memory_search", {})
     effective_top_k = memory_cfg.get("top_k", top_k)
     effective_compress = memory_cfg.get("compress", True)
-    memory_context = _inject_memories(task_description, effective_top_k, effective_compress, project_root)
+    injected = _inject_memories(
+        task_description, effective_top_k, effective_compress, project_root, pin_ids,
+    )
+    memory_context = injected.text
     if funnel_level == "L3" and memory_context and "（记忆检索失败" not in memory_context:
         funnel_level = "L2"
         print("  · [第二级] 记忆关键词匹配完成", flush=True)
@@ -426,7 +434,9 @@ def synthesize(
                 + _extract_quickmap_files(template_name)
             ))
             all_mems = list(dict.fromkeys(
-                history_hit_memories + _extract_quickmap_memories(template_name)
+                injected.memory_ids
+                + history_hit_memories
+                + _extract_quickmap_memories(template_name)
             ))
             recorder = TaskMatcher(
                 max_history_records=history_cfg.get("max_history_records", 500),
@@ -791,8 +801,21 @@ def _extract_keywords(task: str, template_name: Optional[str]) -> list:
     return [k for k in all_kws if len(k) >= 3 and k.lower() not in stop]
 
 
-def _inject_memories(task: str, top_k: int, compress: bool = True, project_root: Optional[Path] = None) -> str:
-    """调用 MemoryInjector 检索相关记忆，返回压缩后的上下文文本"""
+@dataclass
+class MemoryInjection:
+    """注入前缀，以及其中每条记忆的 id。检索失败时 text 为失败说明，memory_ids 为空。"""
+    text: str
+    memory_ids: List[str] = field(default_factory=list)
+
+
+def _inject_memories(
+    task: str,
+    top_k: int,
+    compress: bool = True,
+    project_root: Optional[Path] = None,
+    pin_ids: Optional[List[str]] = None,
+) -> MemoryInjection:
+    """调用 MemoryInjector 检索相关记忆，返回前缀和记忆 id。"""
     try:
         try:
             from mms.memory.injector import MemoryInjector
@@ -800,10 +823,20 @@ def _inject_memories(task: str, top_k: int, compress: bool = True, project_root:
             from mms.memory.injector import MemoryInjector  # type: ignore[no-redef]
 
         injector = MemoryInjector(project_root=project_root)
-        result = injector.inject(task_description=task, top_k=top_k, compress=compress)
-        return result.to_prompt_prefix()
+        result = injector.inject(
+            task_description=task,
+            top_k=top_k,
+            compress=compress,
+            pin_ids=pin_ids,
+        )
+        prefix = result.to_prompt_prefix()
+        ids = [mem.memory_id for mem in result.memories]
+        return MemoryInjection(prefix, ids)
     except Exception as exc:
-        return f"（记忆检索失败：{exc}；将基于模板继续合成）"
+        return MemoryInjection(
+            f"（记忆检索失败：{exc}；将基于模板继续合成）",
+            [],
+        )
 
 
 def _load_template(template_name: Optional[str], project_root: Optional[Path] = None) -> str:

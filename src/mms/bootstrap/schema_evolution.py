@@ -22,6 +22,8 @@ Schema 演进反馈回路（Phase 8）
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import re
 from collections import Counter, defaultdict
@@ -367,7 +369,7 @@ def generate_markdown_report(
 
 ---
 
-## B. 推断模糊记录（inference_rules.yaml Stage 2 冲突检测）
+## B. 推断模糊记录（得分差小于 0.15 的冲突对）
 
 > 两个层的得分差 < 0.15 且属于已知冲突对时，标记为 AMBIGUOUS。
 > 建议为以下类添加 `.mms/override_rules.yaml` 中的 YAML Override。
@@ -440,7 +442,7 @@ def record_bootstrap_run(
     """
     if output_dir is None:
         # 从 project_path 推断
-        output_dir = Path(stats.project_path) / "docs" / "memory" / "_system"
+        output_dir = resolve_memory_root(Path(stats.project_path)) / "_system"
 
     log_path = output_dir / _DEFAULT_LOG_FILENAME
     report_path = output_dir / _DEFAULT_REPORT_FILENAME

@@ -24,6 +24,8 @@ EP-130 | 2026-04-18
 
 from __future__ import annotations
 
+from mms.utils._paths import ontology_schema_dir as resolve_ontology_schema
+
 import logging
 import sys
 from dataclasses import dataclass, field
@@ -36,7 +38,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_ONTOLOGY_DIR = _ROOT / "docs" / "memory" / "ontology"
+_ONTOLOGY_DIR = resolve_ontology_schema()
 
 _logger = logging.getLogger(__name__)
 

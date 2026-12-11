@@ -12,6 +12,8 @@ DAG（有向无环图）用于将复杂跨层 EP 分解为原子 Unit，
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
@@ -19,7 +21,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 _ROOT = Path(__file__).resolve().parents[2]
-_DAG_DIR = _ROOT / "docs" / "memory" / "_system" / "dag"
+_DAG_DIR = resolve_memory_root() / "_system" / "dag"
 _HERE = Path(__file__).resolve().parent
 
 try:
@@ -75,6 +77,11 @@ class DagUnit:
     # 空列表 = 未经 AIU 分解，直接作为整体执行（向后兼容）
     aiu_steps: List[dict] = field(default_factory=list)  # List[AIUStep.to_dict()]
     aiu_feedback_log: List[dict] = field(default_factory=list)  # Feedback 回退记录
+    # 当前单元的工作状态。旧 DAG JSON 没有这些键时，from_dict 使用默认空值。
+    injected_memory_ids: List[str] = field(default_factory=list)
+    touched_files: List[str] = field(default_factory=list)
+    last_verification: str = ""
+    unit_goal: str = ""
 
     def is_executable(self, done_ids: List[str]) -> bool:
         """判断该 Unit 的所有依赖是否已完成"""
@@ -244,7 +251,7 @@ class DagState:
     def save(self, project_root: Optional[Path] = None) -> Path:
         """持久化到 docs/memory/_system/dag/{EP-NNN}.json"""
         root = project_root or Path.cwd()
-        dag_dir = root / "docs" / "memory" / "_system" / "dag"
+        dag_dir = resolve_memory_root(root) / "_system" / "dag"
         dag_dir.mkdir(parents=True, exist_ok=True)
         ep_norm = self.ep_id.upper()
         path = dag_dir / f"{ep_norm}.json"
@@ -263,7 +270,7 @@ class DagState:
         """从磁盘加载 DAG 状态"""
         ep_norm = ep_id.upper()
         root = project_root or Path.cwd()
-        dag_dir = root / "docs" / "memory" / "_system" / "dag"
+        dag_dir = resolve_memory_root(root) / "_system" / "dag"
         path = dag_dir / f"{ep_norm}.json"
         if not path.exists():
             raise FileNotFoundError(
@@ -284,7 +291,7 @@ class DagState:
     def exists(cls, ep_id: str, project_root: Optional[Path] = None) -> bool:
         ep_norm = ep_id.upper()
         root = project_root or Path.cwd()
-        dag_dir = root / "docs" / "memory" / "_system" / "dag"
+        dag_dir = resolve_memory_root(root) / "_system" / "dag"
         return (dag_dir / f"{ep_norm}.json").exists()
 
     def to_dict(self) -> dict:

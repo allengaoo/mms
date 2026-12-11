@@ -17,6 +17,7 @@ MMS 审计日志记录器（Append-only JSONL）
   audit.jsonl      — 操作审计（调试、诊断）
   access_log.jsonl — 记忆访问记录（GC LFU 计算基础）
 """
+from mms.utils._paths import memory_root as resolve_memory_root
 import datetime
 import json
 import threading
@@ -26,7 +27,7 @@ from typing import Any, Optional
 try:
     from mms.utils._paths import DOCS_MEMORY as _MEMORY_ROOT  # type: ignore[import]
 except ImportError:
-    _MEMORY_ROOT = Path(__file__).resolve().parent.parent / "docs" / "memory"
+    _MEMORY_ROOT = resolve_memory_root()
 
 _SYSTEM_DIR = _MEMORY_ROOT / "_system"
 

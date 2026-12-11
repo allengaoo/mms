@@ -35,6 +35,8 @@ observability/incident.py — Mulan 崩溃现场保全（黑匣子）
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import contextvars
 import json
 import sys
@@ -49,7 +51,7 @@ try:
 except ImportError:
     _ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
-_MDR_INCIDENT_DIR = _ROOT / "docs" / "memory" / "private" / "mdr" / "incident"
+_MDR_INCIDENT_DIR = resolve_memory_root() / "private" / "mdr" / "incident"
 
 # ── LLM 上下文 ContextVars ───────────────────────────────────────────────────
 # 每个异步任务/线程持有独立副本，并发安全

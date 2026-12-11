@@ -29,6 +29,8 @@ EP-130 | 2026-04-18
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import re
 import sys
@@ -284,6 +286,7 @@ _STACK_RULES: Dict[str, dict] = {
             "backend/app/services/control",
             "backend/app/infrastructure",
             "docs/memory",
+            "ontology/instances",
         ],
         "description": "木兰通用 5 层架构（PLATFORM/DOMAIN/APP/ADAPTER/CC + CQRS + RLS）",
     },
@@ -350,7 +353,7 @@ def _match_stacks(
     # v3.1 always_inject packs（如 superpowers_sdlc）并入检测结果
     try:
         from mms.bootstrap.v31_seed_installer import discover_always_inject_packs
-        memory_root = root / "docs" / "memory"
+        memory_root = resolve_memory_root(root)
         for pack in discover_always_inject_packs(memory_root if memory_root.is_dir() else None):
             if pack not in matched:
                 matched.append(pack)

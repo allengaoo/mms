@@ -24,6 +24,8 @@ EP-130 | 2026-04-18
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import sys
 from collections import defaultdict
@@ -36,7 +38,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_AST_INDEX_PATH = _ROOT / "docs" / "memory" / "_system" / "ast_index.json"
+_AST_INDEX_PATH = resolve_memory_root() / "_system" / "ast_index.json"
 
 # ── 可配置常量 ────────────────────────────────────────────────────────────────
 

@@ -7,6 +7,8 @@ is updated immediately.
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import logging
 import os
 from pathlib import Path
@@ -16,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent.parent.parent  # src/mms/bootstrap → repo root
-_DEFAULT_V31_ROOT = _ROOT / "docs" / "memory" / "seed_packs"
+_DEFAULT_V31_ROOT = resolve_memory_root() / "seed_packs"
 
 # dep_sniffer stack ids → v3.1 pack directory names
 _STACK_TO_V31: Dict[str, str] = {

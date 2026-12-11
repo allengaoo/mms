@@ -40,6 +40,8 @@ EP-130 | 2026-04-18
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import ast
 import argparse
 import hashlib
@@ -56,7 +58,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_OUTPUT = _ROOT / "docs" / "memory" / "_system" / "ast_index.json"
+_OUTPUT = resolve_memory_root() / "_system" / "ast_index.json"
 
 # ── 可配置常量 ────────────────────────────────────────────────────────────────
 
@@ -84,7 +86,7 @@ def _resolve_scan_dirs(project_root: Path) -> List[tuple]:
     # 尝试从 config.yaml 读取 dep_sniffer 输出的扫描目录
     try:
         import yaml as _yaml  # type: ignore[import]
-        config_path = project_root / "docs" / "memory" / "_system" / "config.yaml"
+        config_path = resolve_memory_root(project_root) / "_system" / "config.yaml"
         if config_path.exists():
             raw = _yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
             scan_dirs = (raw.get("project_type") or {}).get("scan_dirs") or []

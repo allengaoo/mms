@@ -32,6 +32,8 @@ EPTracer 负责管理单个 EP 的完整追踪生命周期：
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import threading
 from contextlib import contextmanager
@@ -50,7 +52,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent  # trace/ → mms root
-_TRACE_BASE = _ROOT / "docs" / "memory" / "private" / "trace"
+_TRACE_BASE = resolve_memory_root() / "private" / "trace"
 
 _DEFAULT_LEVEL = LEVEL_LLM          # 默认 Level 4
 _DEFAULT_MAX_EVENTS = 5000

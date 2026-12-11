@@ -4,7 +4,7 @@ mms verify — 记忆系统健康检查工具
 检查项：
   --schema     : YAML front-matter 结构校验（调用 validate.py 逻辑）
   --index      : MEMORY_INDEX.json 与实际文件一致性
-  --docs       : frontend_page_map.md / e2e_traceability.md 与代码的漂移检测
+  --docs       : 仅当 backend/app/api/v1 或 frontend/src/pages 存在时，对照追踪文档
   --frontend   : 前端页面是否使用了正确的 React 组件（非 Amis JSON）
   --all        : 运行所有检查（默认）
 
@@ -23,11 +23,11 @@ import sys
 from pathlib import Path
 from typing import List, Set, Tuple
 
-from mms.utils._paths import _PROJECT_ROOT
+from mms.utils._paths import _PROJECT_ROOT, memory_root as resolve_memory_root
 
 # ── 路径常量 ─────────────────────────────────────────────────────────────────
 _ROOT = _PROJECT_ROOT
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 _INDEX_PATH = _MEMORY_ROOT / "MEMORY_INDEX.json"
 _DOCS_ARCH = _ROOT / "docs" / "architecture"
 _FRONTEND_SRC = _ROOT / "frontend" / "src"
@@ -167,51 +167,41 @@ def check_index() -> List[str]:
 # ── 3. 文档漂移检测（轻量版） ─────────────────────────────────────────────────
 
 def check_docs() -> List[str]:
-    """
-    检测 frontend_page_map.md 和 e2e_traceability.md 是否与代码同步。
-    轻量规则：
-    - 扫描 backend/app/api/v1/ 下的路由文件，提取 @router.xxx("/...") 的路径
-    - 检查这些路径是否在 e2e_traceability.md 中有记录
-    - 扫描 frontend/src/pages/ 下的 .tsx 文件，检查是否在 frontend_page_map.md 中有记录
+    """对照路由和页面对文档是否同步。
+
+    代码目录不存在时跳过。目录在而对照文档不在时给出警告。
     """
     errors: List[str] = []
 
-    # 检查 e2e_traceability.md
     e2e_path = _DOCS_ARCH / "e2e_traceability.md"
-    if not e2e_path.exists():
-        errors.append("[docs] e2e_traceability.md 不存在")
-    else:
+    api_dir = _BACKEND_SRC / "api" / "v1"
+    if api_dir.is_dir() and not e2e_path.is_file():
+        errors.append("[docs] 存在 backend/app/api/v1，但缺少 e2e_traceability.md")
+    elif api_dir.is_dir() and e2e_path.is_file():
         e2e_content = e2e_path.read_text(encoding="utf-8", errors="ignore")
-        api_dir = _BACKEND_SRC / "api" / "v1"
-        if api_dir.exists():
-            route_pattern = re.compile(r'@router\.\w+\(\s*["\']([^"\']+)["\']')
-            for py_file in api_dir.rglob("*.py"):
-                text = py_file.read_text(encoding="utf-8", errors="ignore")
-                for m in route_pattern.finditer(text):
-                    route = m.group(1)
-                    # 只检查有实际路径（非占位符）的路由
-                    if route and "{" not in route and route not in e2e_content:
-                        errors.append(
-                            f"[docs] 路由 {route!r}（{py_file.name}）未在 e2e_traceability.md 中记录"
-                        )
-
-    # 检查 frontend_page_map.md
-    page_map_path = _DOCS_ARCH / "frontend_page_map.md"
-    if not page_map_path.exists():
-        errors.append("[docs] frontend_page_map.md 不存在")
-    else:
-        page_content = page_map_path.read_text(encoding="utf-8", errors="ignore")
-        pages_dir = _FRONTEND_SRC / "pages"
-        if pages_dir.exists():
-            for tsx in pages_dir.rglob("*.tsx"):
-                # 跳过 index、类型文件、测试文件
-                if tsx.stem in ("index", "types", "utils") or "test" in tsx.stem.lower():
-                    continue
-                component_name = tsx.stem
-                if component_name not in page_content:
+        route_pattern = re.compile(r'@router\.\w+\(\s*["\']([^"\']+)["\']')
+        for py_file in api_dir.rglob("*.py"):
+            text = py_file.read_text(encoding="utf-8", errors="ignore")
+            for match in route_pattern.finditer(text):
+                route = match.group(1)
+                if route and "{" not in route and route not in e2e_content:
                     errors.append(
-                        f"[docs] 组件 {component_name}.tsx 未在 frontend_page_map.md 中记录"
+                        f"[docs] 路由 {route!r}（{py_file.name}）未在 e2e_traceability.md 中记录"
                     )
+
+    page_map_path = _DOCS_ARCH / "frontend_page_map.md"
+    pages_dir = _FRONTEND_SRC / "pages"
+    if pages_dir.is_dir() and not page_map_path.is_file():
+        errors.append("[docs] 存在 frontend/src/pages，但缺少 frontend_page_map.md")
+    elif pages_dir.is_dir() and page_map_path.is_file():
+        page_content = page_map_path.read_text(encoding="utf-8", errors="ignore")
+        for tsx in pages_dir.rglob("*.tsx"):
+            if tsx.stem in ("index", "types", "utils") or "test" in tsx.stem.lower():
+                continue
+            if tsx.stem not in page_content:
+                errors.append(
+                    f"[docs] 组件 {tsx.stem}.tsx 未在 frontend_page_map.md 中记录"
+                )
 
     return errors
 

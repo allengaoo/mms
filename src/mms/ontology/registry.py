@@ -1,23 +1,27 @@
 """
 src/mms/ontology/registry.py
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-MMS 动态本体注册表（Palantir 风格 Ontology Runtime）
+本体定义注册表。
 
-将 assets/ontology_schema/ 下的所有 YAML 定义加载为内存对象，提供：
-  - ObjectTypeRegistry  : 加载/查询 ObjectType 定义 + 实例校验
-  - FunctionRegistry    : 加载 Function 定义 + 路由到 Python 实现
-  - ActionRegistry      : 加载 Action 定义 + submission_criteria 校验
-  - RuleEngine          : 执行 Action Rules（create/modify/delete object & link）
+定义目录由 ontology_schema_dir() 解析，当前仓库是 ontology/schema/。
+该目录不存在时退回 assets/ontology_schema/。
 
-设计原则：
-  - YAML 驱动：新增 ObjectType/Function/Action/Rule 无需修改 Python 代码
-  - 懒加载：首次访问时才读取磁盘（import 时零 I/O）
-  - 与 LinkTypeRegistry 风格统一（link_registry.py）
-  - 严格分层：Registry 只读本体定义，不读业务记忆文件
+本模块加载：
+  - objects/*.yaml    ObjectTypeRegistry：带 id 的对象；extends 时合并 _memory_base.yaml
+  - functions/*.yaml  FunctionRegistry：只保存声明。Python 实现靠 register_implementation()
+  - actions/*.yaml    ActionRegistry：参数、submission_criteria、Action 内部的 rules
 
-版本：v1.0 | 创建于：2026-04-30 | Bootstrap v2
+不加载：
+  - memory_schema.yaml                 记忆文档契约，没有读取方
+  - links/、_config/traversal_paths.yaml  由 memory/link_registry.py 读取
+  - rules/*.yaml                       声明文件。RuleEngine 只执行 Action YAML 里的 rules
+  - _config/ontology_design_principles.yaml  由本地 tests/test_ontology_principles.py 读取
+
+首次访问才读磁盘。注册表只读定义，不读写 ontology/instances/。
 """
 from __future__ import annotations
+
+from mms.utils._paths import ontology_schema_dir as resolve_ontology_schema
 
 import logging
 import re
@@ -31,7 +35,7 @@ try:
 except ImportError:
     _ROOT = _HERE.parent.parent.parent
 
-_ONTOLOGY_DIR = _ROOT / "assets" / "ontology_schema"
+_ONTOLOGY_DIR = resolve_ontology_schema()
 _OBJECTS_DIR  = _ONTOLOGY_DIR / "objects"
 _LINKS_DIR    = _ONTOLOGY_DIR / "links"
 _FUNCS_DIR    = _ONTOLOGY_DIR / "functions"
@@ -107,7 +111,7 @@ class ValidationRule:
 
 @dataclass
 class ObjectTypeDef:
-    """ObjectType 定义（对应 Palantir ObjectType Schema）。"""
+    """一个 ObjectType 的内存定义，由 objects/*.yaml 构造。"""
     id: str
     label: str
     layer: str
@@ -246,7 +250,7 @@ class ActionParameterDef:
 
 @dataclass
 class SubmissionCriterion:
-    """Action 的提交前校验条件（类比 Palantir submission_criteria）。"""
+    """Action YAML 中的一条 submission_criteria。"""
     criterion_id: str
     description: str
     check: str
@@ -255,7 +259,7 @@ class SubmissionCriterion:
 
 @dataclass
 class ActionRule:
-    """Action 中的单条规则（对应 Palantir Action Rules）。"""
+    """Action YAML 的 rules 列表中的一条。type 为 function_rule、ontology_rule 或 side_effect。"""
     rule_id: str
     label: str
     type: str   # function_rule | ontology_rule | side_effect
@@ -335,9 +339,8 @@ class ValidationResult:
 
 class ObjectTypeRegistry:
     """
-    加载并管理所有 ObjectType 定义（assets/ontology_schema/objects/*.yaml）。
-
-    对应 Palantir 概念：Ontology Manager 中管理的所有 Object Type Schema。
+    加载 ontology/schema/objects/ 下带 id 的 YAML。
+    没有 id 的 _memory_base.yaml 不注册；子类型通过 extends 合并它的基础字段。
 
     使用示例：
         registry = ObjectTypeRegistry()
@@ -374,21 +377,24 @@ class ObjectTypeRegistry:
         return list((self._types or {}).keys())
 
     def layer_1_types(self) -> List[ObjectTypeDef]:
-        """返回 Layer 1（代码结构）的 ObjectType（CodeFile/CodeClass/CodeModule）。"""
+        """返回 layer 字段为 L1_code_structure 的 ObjectType。"""
         self._ensure_loaded()
         return [ot for ot in (self._types or {}).values()
                 if ot.layer == "L1_code_structure"]
 
     def layer_2_types(self) -> List[ObjectTypeDef]:
-        """返回 Layer 2（记忆图谱）的 ObjectType（MemoryNode 及其子类）。"""
+        """返回 layer 字段为 L2_memory_graph 的 ObjectType。
+
+        该值来自对象 YAML 的 layer，或 _memory_base.yaml 的 meta_layer。
+        Pattern、Decision、AntiPattern、BusinessFlow、MemoryNode 目前落在这一组。
+        """
         self._ensure_loaded()
         return [ot for ot in (self._types or {}).values()
                 if ot.layer == "L2_memory_graph"]
 
     def validate(self, type_id: str, instance: dict) -> ValidationResult:
         """
-        校验一个 ObjectType 实例是否符合定义。
-        对应 Palantir 的 Object Type property validation。
+        按 ObjectType 的 required、enum、pattern 和 validation_rules 校验实例。
         """
         self._ensure_loaded()
         ot = (self._types or {}).get(type_id)
@@ -450,9 +456,8 @@ class ObjectTypeRegistry:
 
 class FunctionRegistry:
     """
-    加载并管理所有 Function 定义（assets/ontology_schema/functions/*.yaml）。
-
-    对应 Palantir 概念：Ontology Functions（纯计算，可注册 Python 实现）。
+    加载 ontology/schema/functions/ 下的 Function 声明。
+    YAML 的 implementation 字段只原样保存，不会按其中的路径导入模块。
 
     使用示例：
         registry = FunctionRegistry()
@@ -489,8 +494,7 @@ class FunctionRegistry:
 
     def register_implementation(self, fn_id: str, impl: Callable) -> None:
         """
-        注册 Function 的 Python 实现。
-        对应 Palantir 中 TypeScript/Python Function 的代码实现。
+        登记 Function 的 Python 实现。未登记时 call() 会抛出 NotImplementedError。
         """
         self._implementations[fn_id] = impl
 
@@ -524,9 +528,8 @@ class FunctionRegistry:
 
 class ActionRegistry:
     """
-    加载并管理所有 Action 定义（assets/ontology_schema/actions/*.yaml）。
-
-    对应 Palantir 概念：Action Types（有副作用的事务，修改 Ontology）。
+    加载 ontology/schema/actions/ 下的 Action 定义。
+    Bootstrap 的实际步骤在 ontology_populator.bootstrap_project()，不经过本注册表执行。
 
     使用示例：
         registry = ActionRegistry()
@@ -564,9 +567,8 @@ class ActionRegistry:
         self, action_id: str, params: dict
     ) -> List[str]:
         """
-        校验 Action 的提交前条件（submission_criteria）。
-        对应 Palantir Action 的 submission_criteria 校验。
-        返回错误消息列表（空列表表示全部通过）。
+        对 Action 的 submission_criteria 求值。
+        返回错误消息列表，空列表表示通过。表达式求值失败时视为通过。
         """
         action = self.get(action_id)
         if action is None:
@@ -601,17 +603,11 @@ class ActionRegistry:
 
 class RuleEngine:
     """
-    Action Rules 执行引擎。
+    按 Action YAML 内部的 rules 顺序执行。不读取 ontology/schema/rules/。
 
-    对应 Palantir 概念：Action Type Rules（Create/Modify/Delete Object & Link）。
-    在 MMS 中，RuleEngine 负责：
-      1. 按顺序执行 ActionDef.rules
-      2. 评估 skip_if 条件
-      3. 路由 function_rule 到 FunctionRegistry
-      4. 执行 ontology_rule（create/modify object & link）
-      5. 记录执行日志
-
-    当前版本提供框架，具体 ontology_rule 的执行委托给各命令实现。
+    function_rule 调用已登记的 Function 实现。
+    ontology_rule 与 side_effect 只有在调用方传入 on_rule 时才交给该回调。
+    本类不直接创建或修改记忆文件。
     """
 
     def __init__(
@@ -707,9 +703,8 @@ class RuleEngine:
 
 class OntologyRegistry:
     """
-    统一的本体注册表入口，聚合四个子注册表。
-
-    对应 Palantir 的 Ontology Manager（管理所有 ObjectType / Function / Action）。
+    对象、函数、动作三个注册表，外加一个 RuleEngine。
+    链接类型不在这里加载。
 
     使用示例：
         from mms.ontology.registry import OntologyRegistry
@@ -745,10 +740,8 @@ class OntologyRegistry:
 
     def validate_completeness(self) -> List[str]:
         """
-        校验本体定义的完整性：
-          - Function 的 related_actions 都已定义
-          - ObjectType 的 related_link_types 都存在（通过 LinkTypeRegistry 校验）
-        返回警告列表。
+        检查每个 ObjectType 的 related_functions、related_actions 是否已有定义。
+        不检查 LinkType，也不读取 links/。返回警告字符串列表。
         """
         warnings: List[str] = []
 

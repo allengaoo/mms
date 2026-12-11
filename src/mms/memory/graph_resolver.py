@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-graph_resolver.py — MMS-OG v3.0 文本图遍历引擎
+graph_resolver.py — MMS 中的记忆本体的文本图遍历引擎
 
 基于记忆文件 front-matter 中的 related_to / cites_files / impacts 字段，
 在纯文本文件之间做图遍历，无需数据库或向量引擎。
@@ -24,6 +24,8 @@ graph_resolver.py — MMS-OG v3.0 文本图遍历引擎
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 import sys
 from collections import deque
@@ -39,7 +41,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 
 # ── YAML front-matter 解析（轻量，无 PyYAML 依赖） ─────────────────────────
 
@@ -186,7 +188,7 @@ class MemoryNode:
     contradicts: List[str] = field(default_factory=list)    # contradicts 边：矛盾记忆 ID
     derived_from: List[str] = field(default_factory=list)   # derived_from 边：来源记忆 ID
     title: str = ""
-    # 元数据字段（v4.1 新增，与 memory_schema.yaml 对齐）
+    # 从 front-matter 解析的元数据。文档契约在 ontology/schema/memory_schema.yaml，本类不加载该文件。
     module: str = ""
     source_ep: str = ""
     version: int = 1
@@ -625,7 +627,7 @@ class MemoryGraph:
         """从 layers.yaml 中找到关键词命中的层 ID，作为 DomainConcept 标识符。"""
         try:
             import yaml  # type: ignore[import]
-            routing_dir = _ROOT / "docs" / "memory" / "_system" / "routing"
+            routing_dir = resolve_memory_root() / "_system" / "routing"
             layers_file = routing_dir / "layers.yaml"
             if not layers_file.exists():
                 return []

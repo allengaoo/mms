@@ -39,8 +39,7 @@ base_properties:
   layer:
     type: string
     required: true
-    description: "架构层归属（v5.0 通用层 ID，参考 universal_layers.yaml）"
-    enum_source: "assets/ontology_schema/_config/universal_layers.yaml"
+    description: "架构层归属。新文件使用下面 9 个层 ID。"
     enum:
       - ADAPTER
       - APP

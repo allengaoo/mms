@@ -19,6 +19,8 @@
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import os
 import re
@@ -33,8 +35,8 @@ from mms.ports import MemoryRecord, MemoryRepository
 # ── 路径常量 ──────────────────────────────────────────────────────────────────
 _SCRIPT_DIR = Path(__file__).parent
 _MMS_ROOT   = _SCRIPT_DIR.parent.parent  # 项目根
-_PRIVATE_DIR = _MMS_ROOT / "docs" / "memory" / "private"
-_SHARED_DIR  = _MMS_ROOT / "docs" / "memory" / "shared"
+_PRIVATE_DIR = resolve_memory_root() / "private"
+_SHARED_DIR  = resolve_memory_root() / "shared"
 
 
 # ── 辅助：原子写 JSON ─────────────────────────────────────────────────────────

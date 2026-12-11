@@ -16,6 +16,8 @@ MMS Precheck — 代码修改前检查门控
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import re
 import subprocess
@@ -213,7 +215,7 @@ def _extract_cell(table_row: str, col_idx: int) -> str:
 def save_checkpoint(ep_id: str, data: Dict, project_root: Optional[Path] = None) -> Path:
     """保存 precheck 基线快照到 checkpoint 文件"""
     root = project_root or Path.cwd()
-    checkpoints_dir = root / "docs" / "memory" / "_system" / "checkpoints"
+    checkpoints_dir = resolve_memory_root(root) / "_system" / "checkpoints"
     checkpoints_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_file = checkpoints_dir / f"precheck-{ep_id}.json"
     checkpoint_file.write_text(
@@ -226,7 +228,7 @@ def save_checkpoint(ep_id: str, data: Dict, project_root: Optional[Path] = None)
 def load_checkpoint(ep_id: str, project_root: Optional[Path] = None) -> Optional[Dict]:
     """加载 precheck 基线快照（供 postcheck 使用）"""
     root = project_root or Path.cwd()
-    checkpoints_dir = root / "docs" / "memory" / "_system" / "checkpoints"
+    checkpoints_dir = resolve_memory_root(root) / "_system" / "checkpoints"
     checkpoint_file = checkpoints_dir / f"precheck-{ep_id}.json"
     if not checkpoint_file.exists():
         return None

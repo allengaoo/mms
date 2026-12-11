@@ -62,7 +62,6 @@ mms_codegen_eval_*/
 
 # Mulan 系统自动生成文件（不纳入版本控制）
 docs/memory/_system/pending_claude_prompts/
-src/docs/memory/_system/model_usage.jsonl
 
 # 飞书 CLI / AI Agent Skills（本地工具，不纳入版本控制）
 .agents/
@@ -71,13 +70,15 @@ src/docs/memory/_system/model_usage.jsonl
 skills-lock.json
 docs/memory/_system/ep_run/
 
-# 项目文档与本地记忆语料（不入库）
+# 项目文档（不入库）
 /docs/
+
+# 本体实例数据（运行时记忆，不入库）
+/ontology/instances/
 
 # 测试用例（不入库）
 /tests/
 /conftest.py
-backend/app/test.py
 
 # 辅助 README（根目录 README.md 仍入库）
 layer*_readme.md

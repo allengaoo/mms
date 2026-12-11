@@ -792,7 +792,7 @@ def infer_layer(
 
     # ── Stage 2: 冲突检测（Phase 4 新增）────────────────────────────────────
     # 当最高分与次高分差值 < 阈值时，检查是否属于已知冲突对。
-    # 实现 inference_rules.yaml Stage 2 的 ambiguity_threshold = 0.15 规则。
+    # 最高分与次高分的差值小于 0.15 时，再看是否属于已知冲突对。
     _AMBIGUITY_THRESHOLD = 0.15
     _CONFLICT_PAIRS = frozenset([
         frozenset(["ADAPTER", "DOMAIN"]),

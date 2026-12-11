@@ -19,6 +19,8 @@ Palantir 对照：
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 import sys
 from dataclasses import dataclass
@@ -30,7 +32,7 @@ from mms.ports import FrontMatterProjection, MemoryRepository
 
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parent.parent.parent
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 
 try:
     from mms.memory.memory_functions import (  # type: ignore[import]
@@ -145,7 +147,7 @@ def create_memory_node(
     前置条件：
       1. 内容质量分 >= QUALITY_THRESHOLD
       2. 与现有记忆不重复（Jaccard < DUPLICATE_THRESHOLD）
-      3. 不与现有 ADR 矛盾（目前仅警告）
+      3. Decision / AntiPattern 与已有记忆冲突时拒绝写入
 
     副作用：
       - 在对应层级目录创建 MEM-*.md 文件
@@ -159,6 +161,14 @@ def create_memory_node(
     repo = repository or get_repository(memory_root=memory_root)
 
     warnings: List[str] = []
+
+    from mms.memory.memory_functions import _OBJECT_TYPE_BY_MEMORY
+    if (insight.memory_type or "").strip().lower() not in _OBJECT_TYPE_BY_MEMORY:
+        return ActionResult(
+            success=False,
+            error=f"[类型拒绝] {insight.memory_type or '空'} 不能写入 shared/",
+            warnings=warnings,
+        )
 
     # 构建 provenance
     provenance = build_provenance(ep_id, aiu_id)
@@ -186,6 +196,9 @@ def create_memory_node(
                 return ActionResult(success=False, error=err, warnings=warnings)
 
     adr_warning = _check_not_contradicts_adr(insight, memory_root)
+    if adr_warning and insight.memory_type in ("decision", "anti-pattern"):
+        warnings.append(adr_warning)
+        return ActionResult(success=False, error=adr_warning, warnings=warnings)
     if adr_warning:
         warnings.append(f"[ADR 矛盾警告] {adr_warning}")
 
@@ -204,10 +217,14 @@ def create_memory_node(
     if file_path is None:
         return ActionResult(success=False, error="Repository 未返回记忆文件路径")
 
+    try:
+        shown_path = str(file_path.relative_to(_ROOT))
+    except ValueError:
+        shown_path = str(file_path)
     return ActionResult(
         success=True,
         node_id=new_id,
-        file_path=str(file_path.relative_to(_ROOT)),
+        file_path=shown_path,
         warnings=warnings,
     )
 
@@ -306,8 +323,15 @@ def detect_contradictions(
 
     graph = MemoryGraph(memory_root=memory_root)
 
-    # 爆炸半径控制：获取候选节点
-    layer_affinity = [insight.layer] if insight.layer else []
+    # 爆炸半径控制：获取候选节点。
+    # 图加载会把 CC 等通用层归一成细粒度 ID，亲和性两边都保留。
+    from mms.memory.graph_resolver import _normalize_layer
+    layer_affinity = []
+    if insight.layer:
+        layer_affinity.append(insight.layer)
+        normalized = _normalize_layer(insight.layer)
+        if normalized and normalized not in layer_affinity:
+            layer_affinity.append(normalized)
     candidates = graph.get_candidates_for_contradiction_check(
         new_layer_affinity=layer_affinity,
         max_candidates=max_candidates,

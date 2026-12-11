@@ -28,6 +28,8 @@ intent_classifier.py — MMS-OG v3.0 意图分类器
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 import sys
 from dataclasses import dataclass, field
@@ -39,7 +41,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_SCHEMA_DIR = _ROOT / "docs" / "memory" / "_system" / "routing"
+_SCHEMA_DIR = resolve_memory_root() / "_system" / "routing"
 _INTENT_MAP_PATH = _SCHEMA_DIR / "intent_map.yaml"
 _LAYERS_PATH = _SCHEMA_DIR / "layers.yaml"
 

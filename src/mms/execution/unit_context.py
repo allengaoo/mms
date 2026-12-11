@@ -17,13 +17,15 @@ unit_context.py — Unit 上下文压缩器
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 _ROOT = Path(__file__).resolve().parents[2]
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 _LAYER_CONTRACTS = _ROOT / "docs" / "context" / "layer_contracts.md"
 _MEMORY_MD = _MEMORY_ROOT / "MEMORY.md"
 

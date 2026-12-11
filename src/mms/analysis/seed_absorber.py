@@ -17,6 +17,8 @@ v2 重点改进：
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import os
 import re
 import sys
@@ -482,7 +484,7 @@ def _write_v31_format(
             ├── AC-{NAME}-01.md
             └── AC-{NAME}-02.md
     """
-    seed_dir = _ROOT / 'docs' / 'memory' / 'seed_packs' / seed_name
+    seed_dir = resolve_memory_root(_ROOT) / 'seed_packs' / seed_name
 
     # 生成 meta.yaml 内容
     meta_content = f"""\
@@ -639,7 +641,7 @@ def ingest(
 
     # 检查是否已存在
     if output_format == "v31":
-        target_dir = _ROOT / 'docs' / 'memory' / 'seed_packs' / seed_name
+        target_dir = resolve_memory_root(_ROOT) / 'seed_packs' / seed_name
     else:
         target_dir = _ROOT / 'src' / 'mms' / 'bootstrap' / 'seed_packs' / seed_name
 

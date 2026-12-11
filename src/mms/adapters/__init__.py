@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import os
 from pathlib import Path
 from typing import Optional
@@ -24,7 +26,7 @@ def get_repository(
         )
     if memory_root is None:
         root = Path(project_root) if project_root is not None else Path.cwd()
-        memory_root = root / "docs" / "memory"
+        memory_root = resolve_memory_root(root)
     return MarkdownRepository(memory_root=memory_root)
 
 

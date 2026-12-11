@@ -28,6 +28,14 @@ from typing import Any, Dict, List, Optional, Set
 
 # ── 数据结构 ─────────────────────────────────────────────────────────────────
 
+_OBJECT_TYPE_BY_MEMORY = {
+    "pattern": "Pattern",
+    "decision": "Decision",
+    "anti-pattern": "AntiPattern",
+    "business-flow": "BusinessFlow",
+}
+
+
 @dataclass
 class MemoryInsight:
     """从 EP 执行结果提取的记忆知识点（纯数据，无副作用）"""
@@ -209,6 +217,7 @@ def format_memory_content(insight: MemoryInsight, provenance: Provenance, new_id
     content = f"""---
 id: {new_id}
 title: {insight.title}
+object_type: {_OBJECT_TYPE_BY_MEMORY.get(insight.memory_type, "")}
 type: {insight.memory_type}
 layer: {insight.layer}
 dimension: {insight.dimension}

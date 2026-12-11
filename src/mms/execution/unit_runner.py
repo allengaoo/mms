@@ -36,6 +36,8 @@ unit_runner.py — Unit LLM 自动执行引擎
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import subprocess
 import sys
 import time
@@ -731,6 +733,8 @@ class UnitRunner:
             result.commit_hash = unit.git_commit
             return result
 
+        _capture_unit_injection(state, unit, project_root)
+
         # ── 生成上下文 ────────────────────────────────────────────────────────
         print(f"\n{_C}▶ Step 1 · 生成执行上下文{_X}")
         unit_context = _generate_unit_context(unit, model)
@@ -957,7 +961,14 @@ class UnitRunner:
                 unit.status = "done"
                 unit.git_commit = commit_hash
                 unit.completed_at = datetime.now(timezone.utc).isoformat()
-                state.save()
+                unit.touched_files = list(result.changed_files or [])
+                unit.last_verification = "passed"
+                state.save(project_root)
+                _write_unit_run_record(
+                    project_root, ep_id, unit_id, unit,
+                    status="done", verification="passed",
+                    summary=unit.title,
+                )
 
                 result.success = True
                 result.commit_hash = commit_hash
@@ -1113,6 +1124,13 @@ class UnitRunner:
         print(f"    1. 运行 {_C}mms unit context --ep {ep_id} --unit {unit_id}{_X} 查看完整上下文")
         print(f"    2. 检查 unit.files 声明是否完整（当前：{unit.files}）")
         print(f"    3. 手动编写代码后运行 {_C}mms unit done --ep {ep_id} --unit {unit_id}{_X}")
+        unit.last_verification = "failed"
+        state.save(project_root)
+        _write_unit_run_record(
+            project_root, ep_id, unit_id, unit,
+            status="failed", verification="failed",
+            summary=last_error[:200],
+        )
         return result
 
     @staticmethod
@@ -1132,7 +1150,7 @@ class UnitRunner:
                 qwen.txt     — qwen 原始 ===BEGIN-CHANGES=== 格式输出
         """
         compare_dir = (
-            _ROOT / "docs" / "memory" / "private" / "compare"
+            resolve_memory_root() / "private" / "compare"
             / ep_id / unit_id
         )
         compare_dir.mkdir(parents=True, exist_ok=True)
@@ -1196,6 +1214,50 @@ class UnitRunner:
             return user in ("", "y", "yes")
         except (KeyboardInterrupt, EOFError):
             return False
+
+
+def _capture_unit_injection(state, unit, project_root: Optional[Path]) -> None:
+    """单元开始时记下本次注入的记忆 id。继续同一单元时这些 id 优先保留。"""
+    try:
+        from mms.memory.injector import MemoryInjector
+        pins = list(unit.injected_memory_ids or [])
+        result = MemoryInjector(project_root=project_root).inject(
+            task_description=unit.unit_goal or unit.title or unit.id,
+            pin_ids=pins or None,
+        )
+        unit.injected_memory_ids = [
+            mem.memory_id for mem in result.memories if mem.memory_id and mem.memory_id != "?"
+        ]
+        state.save(project_root)
+    except Exception:
+        return
+
+
+def _write_unit_run_record(
+    project_root: Optional[Path],
+    ep_id: str,
+    unit_id: str,
+    unit,
+    *,
+    status: str,
+    verification: str,
+    summary: str,
+) -> None:
+    try:
+        from mms.memory.run_record import write_run_record
+        from mms.utils._paths import memory_root as resolve_memory_root
+        write_run_record(
+            resolve_memory_root(project_root),
+            ep_id=ep_id,
+            unit_id=unit_id,
+            injected_memory_ids=list(unit.injected_memory_ids or []),
+            touched_files=list(unit.touched_files or []),
+            verification=verification,
+            summary=summary,
+            status=status,
+        )
+    except Exception:
+        return
 
 
 # ── 批次执行 ─────────────────────────────────────────────────────────────────

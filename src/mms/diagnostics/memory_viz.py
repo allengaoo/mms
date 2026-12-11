@@ -14,6 +14,8 @@ memory_viz.py — 记忆图谱数据收集器
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,7 +27,7 @@ try:
 except ImportError:
     _ROOT = _HERE.parent.parent.parent  # src/mms/diagnostics → project root
 
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 
 
 # ── 数据模型 ─────────────────────────────────────────────────────────────────
@@ -272,7 +274,7 @@ class MemoryVizCollector:
     遍历 docs/memory/ 目录，收集记忆图谱数据用于可视化。
 
     用法：
-        collector = MemoryVizCollector(memory_root=Path("docs/memory"))
+        collector = MemoryVizCollector(memory_root=Path("ontology/instances"))
         data = collector.collect(project_name="my-project")
     """
 
@@ -310,7 +312,7 @@ class MemoryVizCollector:
 
     # layer → 简短标签（v5.0 通用层 ID + v4.x 向后兼容）
     _LAYER_LABELS = {
-        # v5.0 通用层（universal_layers.yaml）
+        # v5.0 通用层
         "ADAPTER":       "ADPT",
         "APP":           "APP",
         "DOMAIN":        "DOM",

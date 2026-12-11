@@ -12,7 +12,7 @@ Layer 字段迁移脚本：v4.x 项目特化 ID → v5.0 通用 9 层 ID
   v5.0 将 layer 字段收敛到 9 个通用层 ID（ADAPTER/APP/DOMAIN/PLATFORM/CC 等），
   项目特化的细分移至 docs/memory/_system/routing/project_layers.yaml。
 
-迁移映射（来自 universal_layers.yaml 的 deprecated_aliases）：
+迁移映射（写在本脚本内）：
   L5_api / L5_frontend  → ADAPTER
   L4_service / L4_worker → APP
   L3_ontology / L3_data_pipeline → DOMAIN
@@ -35,6 +35,8 @@ Layer 字段迁移脚本：v4.x 项目特化 ID → v5.0 通用 9 层 ID
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import argparse
 import re
 import sys
@@ -43,7 +45,7 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_PATHS = [
-    _ROOT / "docs" / "memory",
+    resolve_memory_root(),
     _ROOT / "tests",
     _ROOT / "benchmark",
 ]

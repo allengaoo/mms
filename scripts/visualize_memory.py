@@ -14,6 +14,7 @@ visualize_memory.py — MMS 记忆图谱诊断页面生成器
     python3 scripts/visualize_memory.py --open                   # 生成后自动用浏览器打开
 """
 
+from mms.utils._paths import memory_root as resolve_memory_root
 import argparse
 import subprocess
 import sys
@@ -61,7 +62,7 @@ def main() -> None:
     args = parser.parse_args()
 
     # 解析路径
-    memory_root = Path(args.memory_root) if args.memory_root else _PROJECT_ROOT / "docs" / "memory"
+    memory_root = Path(args.memory_root) if args.memory_root else resolve_memory_root(_PROJECT_ROOT)
     output_path = Path(args.output)
     if not output_path.is_absolute():
         output_path = Path.cwd() / output_path

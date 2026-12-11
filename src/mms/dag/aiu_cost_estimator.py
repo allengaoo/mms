@@ -19,6 +19,8 @@ EP-129 | 2026-04-22
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Callable
@@ -28,7 +30,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_FEEDBACK_STATS = _ROOT / "docs" / "memory" / "_system" / "feedback_stats.jsonl"
+_FEEDBACK_STATS = resolve_memory_root() / "_system" / "feedback_stats.jsonl"
 
 # ── 可配置常量（硬编码为 fallback，优先从 mms_config 读取）────────────────────
 

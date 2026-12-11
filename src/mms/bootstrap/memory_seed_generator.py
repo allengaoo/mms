@@ -95,9 +95,8 @@ def _extract_about_concepts(class_name: str, layer: str) -> List[str]:
 
 # ─── 记忆 Markdown 生成 ───────────────────────────────────────────────────────
 
-# Schema v5.0: Bootstrap 内部 DDD 术语直接对应 universal_layers.yaml 的通用层 ID
+# Schema v5.0: Bootstrap 写入的 layer 直接使用下面这张表里的层 ID
 # _SCHEMA_LAYER_MAP 已废除（原因：将项目特化 ID 写入通用 schema 违反 P3 设计原则）
-# 现在 Bootstrap 内部 DDD 术语 = universal_layers.yaml 中的 id，不需要中转
 _DDD_TO_UNIVERSAL_LAYER = {
     "ADAPTER":  "ADAPTER",    # 接口/适配层（Controller/Handler/Router/前端）
     "APP":      "APP",        # 应用服务层（Service/UseCase/Orchestrator/Worker）

@@ -51,10 +51,9 @@ properties:
   layer:
     type: string
     required: true
-    description: "架构层归属（通用 v5.0 层 ID，参考 universal_layers.yaml）"
-    enum_source: "assets/ontology_schema/_config/universal_layers.yaml"
+    description: "架构层归属。新文件使用下面 9 个通用层 ID。"
     enum:
-      # ── 通用 v5.0 层 ID（Schema Source of Truth = universal_layers.yaml）──
+      # ── 通用层 ID ──
       - ADAPTER        # 接口/适配层（Controller/Handler/Router/前端页面）
       - APP            # 应用服务层（Service/UseCase/Orchestrator/Worker）
       - DOMAIN         # 领域层（Entity/Aggregate/Repository接口）

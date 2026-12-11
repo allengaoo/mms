@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -11,7 +13,7 @@ from .writer import atomic_write_json
 try:
     from mms.utils._paths import DOCS_MEMORY as _MEMORY_ROOT
 except ImportError:
-    _MEMORY_ROOT = Path(__file__).resolve().parent.parent / "docs" / "memory"
+    _MEMORY_ROOT = resolve_memory_root()
 
 _INDEX_FILE = _MEMORY_ROOT / "MEMORY_INDEX.json"
 UNIVERSAL_LAYERS = (

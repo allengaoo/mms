@@ -1,5 +1,5 @@
 """
-mms_config.py — MMS 系统配置统一加载模块（EP-125）
+mms_config.py — MMS 系统配置统一加载模块
 
 单例 ConfigLoader，从 docs/memory/_system/config.yaml 读取所有可调参数。
 yaml 不可用（未安装）或文件不存在时，静默降级为内置默认值。

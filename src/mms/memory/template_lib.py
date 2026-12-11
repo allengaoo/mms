@@ -19,6 +19,8 @@ template_lib.py — MMS 代码模板库
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -28,7 +30,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_TEMPLATE_DIR = _ROOT / "docs" / "memory" / "templates" / "code"
+_TEMPLATE_DIR = resolve_memory_root() / "templates" / "code"
 _CONTRACTS_FILE = _ROOT / "docs" / "context" / "layer_contracts.md"
 
 _G = "\033[92m"

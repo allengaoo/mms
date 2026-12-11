@@ -14,7 +14,7 @@
 - **原始记忆层**：`superpowers_sdlc` 将设计门禁、TDD、纵深校验、根因调试与 SDD 作为 `always_inject` 方法本体叠加到技术栈记忆
 - **统一模型**：意图、DAG、生成、评审与蒸馏默认均使用百炼 `qwen3-32b` 小规模模型
 
-> **当前状态（2026-08-30）**：主线为独立工程 `mulan`（`cli.py` + `src/mms/`）。Phase 1–3 已完成——端口解耦、Schema v5 单索引、Tree-sitter 主路径；v3.1 Seed Installer 与 Superpowers 原始记忆已接入 Bootstrap、postcheck 与 dream。Memoria 稳定版 PoC 判定 No-Go（仅保留决策报告）。仓库已精简为单一种子包来源（`src/mms/bootstrap/seed_packs/`）与单一本体 Schema（`assets/ontology_schema/`）。MDP 嵌入式 MMS 旧版代码已从仓库移除。详见 [`docs/plans/modernization/`](docs/plans/modernization/)。
+> **当前状态（2026-11-08）**：主线为独立工程 `mulan`（`cli.py` + `src/mms/`）。Phase 1–3 已完成——端口解耦、Schema v5 单索引、Tree-sitter 主路径；v3.1 Seed Installer 与 Superpowers 原始记忆已接入 Bootstrap、postcheck 与 dream。Memoria 稳定版 PoC 判定 No-Go，决策写在 `spike/memoria_poc/REPORT.md`。仓库已精简为单一种子包来源（`src/mms/bootstrap/seed_packs/`）与单一本体 Schema（`ontology/schema/`）。MDP 嵌入式 MMS 旧版代码已从仓库移除。
 
 [CI](https://github.com/allengaoo/mms/actions/workflows/ci.yml)
 [Python 3.9+](https://www.python.org)
@@ -90,7 +90,7 @@ mulan synthesize "任务描述"
        ┌──────────────────────▼────────────────────────────────────┐  │
        │          Tool Abstraction Layer（agent_tools/）            │◄─┘
        │  tool_query_ontology → memory/graph_resolver              │
-       │  tool_get_ast        → docs/memory/_system/ast_index.json │
+       │  tool_get_ast        → ontology/instances/_system/ast_index.json │
        │  tool_dry_run_diff   → execution/sandbox + arch_check     │
        │  tool_run_pytest     → subprocess pytest                  │
        └───────────────────────────────────────────────────────────┘
@@ -154,7 +154,7 @@ src/mms/bootstrap/                      Bootstrap v2（零 LLM）
 │   Step 1    dep_sniffer 技术栈嗅探
 │   Step 1.5  项目文档扫描（CONTRIBUTING.md/.cursorrules → seed_absorber）
 │   Step 2    种子包注入（v2 copytree + v3.1 always_inject → shared/ + MEMORY_INDEX）
-│             ★ docs/memory/seed_packs/superpowers_sdlc（原始记忆层，默认 always_inject）
+│             ★ ontology/instances/seed_packs/superpowers_sdlc（原始记忆层，默认 always_inject）
 │   Step 3    AST 骨架化：Python(ast) / Java·Go·TS·TSX(Tree-sitter，缺依赖则 Regex)
 │   Step 4    代码依赖图（depends_on / implements 边）
 │   Step 5    六路信号推断（Evaluation DAG：短路→冲突检测→加权融合）
@@ -180,11 +180,11 @@ src/mms/core/indexer.py                 ★ Schema v5 增量索引器
   tree: universal layer → ObjectType → memories[]
   put/delete/update_stats 由 MarkdownRepository 写后钩子驱动
 
-assets/ontology_schema/                 YAML 本体定义 [Schema v5.0]（唯一来源；见 ontology_schema_readme.md）
+ontology/schema/                 YAML 本体定义 [Schema v5.0]（唯一来源；见 ontology_schema_readme.md）
 ├── objects/   Pattern / Decision / AntiPattern / BusinessFlow + 代码结构对象
 │   └── _memory_base.yaml  共享基础 Schema（模拟 Palantir Interface）
 ├── links/ functions/ actions/ rules/
-└── _config/   universal_layers.yaml / inference_rules.yaml / …
+└── _config/   ontology_design_principles.yaml / traversal_paths.yaml
 
 assets/bootstrap_profiles/              信号权重模板库
 ├── signal_weights.yaml   7 种权重 Profile（path/name/annotation/inheritance/import/signature）
@@ -196,7 +196,7 @@ src/mms/bootstrap/seed_packs/           v2 框架种子包（唯一来源；YAML
 └── …
 ```
 
-唯一运行时索引：`docs/memory/MEMORY_INDEX.json`（幂等重建：`python scripts/migrate_index_v5.py`）。
+唯一运行时索引：`ontology/instances/MEMORY_INDEX.json`（幂等重建：`python scripts/migrate_index_v5.py`）。
 
 ---
 
@@ -239,11 +239,11 @@ src/mms/analysis/          代码静态分析
 
 src/mms/workflow/postcheck.py
   ★ PASS/WARN 后打印 always_inject 流程门禁（SP-GATE-* / SP-SEC-* / SP-TEST-*）
-  来源：docs/memory/seed_packs/superpowers_sdlc/constraints.yaml
+  来源：ontology/instances/seed_packs/superpowers_sdlc/constraints.yaml
   对齐 Superpowers：verification-before-completion / defense-in-depth / 测真实行为
 
 src/mms/diagnostics/       记忆图谱诊断工具
-├── memory_viz.py          数据收集器（扫描 docs/memory/ → NodeData/EdgeData/AstMapping）
+├── memory_viz.py          数据收集器（扫描 ontology/instances/ → NodeData/EdgeData/AstMapping）
 └── html_renderer.py       HTML 渲染器（3 Tab：图谱/AST 树/映射表）
 
 src/mms/core/              基础 I/O（安全写入）
@@ -283,9 +283,9 @@ src/mms/memory/
 src/mms/analysis/seed_absorber.py   Rule Absorber
   absorb(url_or_file) → SeedPack
   噪声清洗 → 规则提取 → qwen3-32b 蒸馏
-  → docs/memory/seed_packs/{name}/{meta.yaml / constraints.yaml / memories/*.md}
+  → ontology/instances/seed_packs/{name}/{meta.yaml / constraints.yaml / memories/*.md}
 
-docs/memory/seed_packs/superpowers_sdlc/   ★ 原始记忆层（obra/superpowers 蒸馏）
+ontology/instances/seed_packs/superpowers_sdlc/   ★ 原始记忆层（obra/superpowers 蒸馏）
   meta.yaml always_inject: true
   memories/ AD-SP-* / PAT-SP-* / SKL-SP-*（设计门禁 / TDD / 多层校验 / SDD / 评审）
   → bootstrap 写入 shared/{CC,PLATFORM,CC_testing,CC_governance}/ + MEMORY_INDEX
@@ -302,7 +302,7 @@ src/mms/agent_tools/                 Track B 工具抽象（Track A 不经过注
 ├── registry.py            ToolRegistry：JSON Schema + call() → ToolResult
 └── tools.py               4 个内置工具
     ├── tool_query_ontology  → memory/graph_resolver.hybrid_search
-    ├── tool_get_ast         → docs/memory/_system/ast_index.json
+    ├── tool_get_ast         → ontology/instances/_system/ast_index.json
     ├── tool_dry_run_diff    → 语法 + 架构约束 + 安全扫描（不落盘）
     └── tool_run_pytest      → subprocess pytest
     tool_finish 由 autonomous_runner 追加，不在 tools.py 注册
@@ -512,10 +512,10 @@ mulan ep run EP-NNN  （config.yaml: execution_mode=autonomous）
 └────────────────────────────────────────────────────────────────────┘
 
 加载路径：
-  assets/ontology_schema/objects/*.yaml   → ObjectTypeRegistry
-  assets/ontology_schema/functions/*.yaml → FunctionRegistry
-  assets/ontology_schema/actions/*.yaml   → ActionRegistry
-  assets/ontology_schema/links/*.yaml     → LinkTypeRegistry（memory/link_registry.py）
+  ontology/schema/objects/*.yaml   → ObjectTypeRegistry
+  ontology/schema/functions/*.yaml → FunctionRegistry
+  ontology/schema/actions/*.yaml   → ActionRegistry
+  ontology/schema/links/*.yaml     → LinkTypeRegistry（memory/link_registry.py）
 ```
 
 ---
@@ -544,7 +544,7 @@ mulan ep run EP-NNN  （config.yaml: execution_mode=autonomous）
    knowledge_expand     related_to → derived_from 知识图谱扩展
    drift_propagation    cites_reverse → about     新鲜度漂移传播
 
-遍历路径可配置：assets/ontology_schema/_config/traversal_paths.yaml
+遍历路径可配置：ontology/schema/_config/traversal_paths.yaml
 （新增路径不改 graph_resolver.py 代码）
 ```
 
@@ -553,7 +553,7 @@ mulan ep run EP-NNN  （config.yaml: execution_mode=autonomous）
 ### 五层记忆空间
 
 ```
-docs/memory/shared/                      保护系数（GC 淘汰难度）
+ontology/instances/shared/                      保护系数（GC 淘汰难度）
 ├── CC/          架构约束（ADR/反模式/红线）    0.5  ← 最难淘汰
 │   └── AD-SEED-001.md / AD-SEED-002.md
 │       _absorb_draft/（Rule Absorber 草稿，待人工 promote）
@@ -599,7 +599,7 @@ created_at: 2026-05-06
 │                 MDR（Mulan Diagnostic Repository）                   │
 │                                                                     │
 │  全局告警日志（alert_mulan.log）                                      │
-│    写入: docs/memory/private/mdr/alert/（按天轮转，保留 30 天）       │
+│    写入: ontology/instances/private/mdr/alert/（按天轮转，保留 30 天）       │
 │    触发: 启动 / 关闭 / 熔断 / 崩溃                                   │
 │                                                                     │
 │  Incident Dump 黑匣子（incident.py）                                 │
@@ -643,16 +643,16 @@ mms/
 │   ├── diagnostics/ core/
 │   ├── utils/ resilience/ observability/ trace/   ★ Layer 6
 │
-├── assets/ontology_schema/        ★ 本体 Schema 唯一来源（v5.0 YAML）
-├── docs/memory/                   ★ 运行时记忆库
+├── ontology/schema/        ★ 本体 Schema 唯一来源（v5.0 YAML）
+├── ontology/instances/                   ★ 运行时记忆库
 │   ├── MEMORY_INDEX.json          唯一运行时索引（Schema v5）
 │   ├── shared/ / private/ / templates/
 │   ├── seed_packs/                运行时/横切种子（含 superpowers_sdlc）
 │   └── _system/                   config.yaml / ast_index.json / …
 │
-├── docs/plans/modernization/      Phase 0–5 执行计划与验收记录
 ├── scripts/                       migrate_index_v5 / migrate_fingerprints / …
-├── benchmarks/ / benchmark/       现代化基线 + Benchmark v2
+├── benchmark/v2/                  Benchmark v2（L1 / L2 / L3）
+├── benchmarks/retrieval_queries.yaml
 ├── spike/memoria_poc/REPORT.md    Memoria No-Go 决策报告（实验代码已移除）
 └── tests/                         主线测试（含 ports / tree_sitter / memoria 边界）
 ```
@@ -711,7 +711,7 @@ mulan ep run EP-001 --auto-confirm      # 全自动 Track A Pipeline
 ### 切换到 Autonomous 模式（Track B）
 
 ```bash
-# docs/memory/_system/config.yaml
+# ontology/instances/_system/config.yaml
 agent:
   execution_mode: "autonomous"      # 或 "auto"
   autonomous_models: ["qwen3-32b"]
@@ -742,8 +742,6 @@ python benchmark/run_benchmark.py
 # 在线模式（需配置 LLM API + Docker）
 python benchmark/run_benchmark.py --level online --layers l1 l2
 ```
-
-> **旧版 Benchmark**（检索质量对比 BM25 vs Hybrid RAG vs Ontology）已归档至 `benchmark/v1_legacy/`，不再维护。
 
 ---
 
@@ -804,7 +802,7 @@ python3 scripts/visualize_memory.py --open
 
 # 指定参数
 python3 scripts/visualize_memory.py -o /tmp/viz.html --project MyApp
-python3 scripts/visualize_memory.py --memory-root docs/memory --open
+python3 scripts/visualize_memory.py --memory-root ontology/instances --open
 ```
 
 ### 系统维护
@@ -847,7 +845,7 @@ pytest tests/ --cov=src/mms --cov-report=html
 
 ---
 
-## 配置说明（docs/memory/_system/config.yaml）
+## 配置说明（ontology/instances/_system/config.yaml）
 
 ```yaml
 runner:

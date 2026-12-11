@@ -13,6 +13,8 @@ Bootstrap v2 顶层编排器（action_bootstrap 的完整实现）
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import sys
 import time
 from dataclasses import dataclass, field
@@ -140,7 +142,7 @@ def _absorb_project_docs(
     for f in found_files:
         log(f"  📄 {f.name}")
 
-    out_dir = root / "docs" / "memory" / "shared" / "CC" / "_absorb_draft"
+    out_dir = resolve_memory_root(root) / "shared" / "CC" / "_absorb_draft"
     processed: List[str] = []
 
     try:
@@ -268,7 +270,7 @@ def bootstrap_project(
                 or []
             )
             # v3.1 packs (docs/memory/seed_packs) incl. always_inject e.g. superpowers_sdlc
-            memory_root = root / "docs" / "memory"
+            memory_root = resolve_memory_root(root)
             v31 = install_v31_packs(
                 pack_names=list(report.detected_stacks),
                 memory_root=memory_root,
@@ -335,7 +337,7 @@ def bootstrap_project(
         # 写入代码图缓存（供后续 mulan graph 命令使用）
         if not dry_run:
             import json
-            graph_cache = root / "docs" / "memory" / "_system" / "code_graph.json"
+            graph_cache = resolve_memory_root(root) / "_system" / "code_graph.json"
             graph_cache.parent.mkdir(parents=True, exist_ok=True)
             cache_data = {
                 "stats": code_graph.stats,
@@ -407,7 +409,7 @@ def bootstrap_project(
         log(f"\n▶ Step 6/6 · 生成初始 MemoryNode（min_confidence={min_confidence}）...")
         try:
             from mms.bootstrap.memory_seed_generator import generate_seed_memories  # type: ignore
-            shared_dir = root / "docs" / "memory" / "shared"
+            shared_dir = resolve_memory_root(root) / "shared"
 
             # 增量 Bootstrap：扫描已有 MEM-BOOT-*.md，提取 class_name → fingerprint 映射
             # 若推断出的类的 fingerprint 与已有记忆一致，跳过生成（幂等）
@@ -498,7 +500,7 @@ def bootstrap_project(
             )
             log_p, md_p = record_bootstrap_run(
                 evo_stats,
-                output_dir=root / "docs" / "memory" / "_system",
+                output_dir=resolve_memory_root(root) / "_system",
             )
             log(f"  📊  Schema 演进报告已更新: {md_p.name}")
         except Exception as e:
@@ -535,7 +537,7 @@ def _run_structural_gc(
     Returns:
         已归档的文件路径列表（相对 project_root）
     """
-    shared_dir = project_root / "docs" / "memory" / "shared"
+    shared_dir = resolve_memory_root(project_root) / "shared"
     if not shared_dir.exists():
         return []
     if repository is None:

@@ -63,9 +63,9 @@ specific_properties:
     required: false
     default: []
     description: |
-      该业务流涉及的技术层列表（使用 v5.0 通用层 ID）。
+      该业务流涉及的技术层列表（使用下面 9 个层 ID）。
       例: [ADAPTER, APP, DOMAIN, PLATFORM]
-    enum_source: "assets/ontology_schema/_config/universal_layers.yaml"
+    enum: [ADAPTER, APP, DOMAIN, PLATFORM, CC, CC_testing, CC_governance, BIZ, Ops]
     ui_hint: "该流程经过哪些技术层？"
 
   steps_summary:

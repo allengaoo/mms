@@ -18,6 +18,8 @@ link_registry.py — MMS Layer 2 LinkType 注册表（YAML 驱动）
 """
 from __future__ import annotations
 
+from mms.utils._paths import ontology_schema_dir as resolve_ontology_schema
+
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,8 +31,8 @@ try:
 except ImportError:
     _ROOT = _HERE.parent.parent.parent
 
-_LINKS_DIR = _ROOT / "assets" / "ontology_schema" / "links"
-_CONFIG_DIR = _ROOT / "assets" / "ontology_schema" / "_config"
+_LINKS_DIR = resolve_ontology_schema() / "links"
+_CONFIG_DIR = resolve_ontology_schema() / "_config"
 _TRAVERSAL_FILE = _CONFIG_DIR / "traversal_paths.yaml"
 
 

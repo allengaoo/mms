@@ -33,6 +33,8 @@ MemoryNode God Object 拆分迁移脚本（Schema v4 → v5）
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import argparse
 import re
 import sys
@@ -41,7 +43,7 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_PATHS = [
-    _ROOT / "docs" / "memory",
+    resolve_memory_root(),
     _ROOT / "tests",
     _ROOT / "benchmark",
 ]

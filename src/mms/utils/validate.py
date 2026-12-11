@@ -25,14 +25,21 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-_MEMORY_ROOT = Path(__file__).parent.parent.parent.parent / "docs" / "memory"
+# 钩子以脚本方式启动本文件，不会带上 src。
+_SRC = Path(__file__).resolve().parents[2]
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from mms.utils._paths import is_memory_instance_path, memory_root as resolve_memory_root
+
+_MEMORY_ROOT = resolve_memory_root()
 _SCHEMA_FILE = _MEMORY_ROOT / "_system" / "schema.json"
 
 _REQUIRED_FIELDS = ["id", "layer", "type", "tier", "tags", "version"]
-# v5.0：通用层 ID（Source of Truth = assets/ontology_schema/_config/universal_layers.yaml）
+# v5.0 通用层 ID。合法值以本集合为准。
 # 向后兼容：保留 v4.x 项目特化 ID，迁移期内有效（新文件禁止使用）
 _VALID_LAYERS = {
-    # ── v5.0 通用层 ID（universal_layers.yaml，跨项目通用）──
+    # ── v5.0 通用层 ID ──
     "ADAPTER", "APP", "DOMAIN", "PLATFORM", "CC",
     "CC_testing", "CC_governance", "BIZ", "Ops",
     # ── v4.x 项目特化 ID（向后兼容，迁移脚本: scripts/migrate_layer_v4_to_v5.py）──
@@ -180,7 +187,7 @@ def find_changed_files() -> List[Path]:
 
         memory_files = []
         for path_str in set(changed):
-            if "docs/memory" in path_str and path_str.endswith(".md"):
+            if is_memory_instance_path(path_str) and path_str.endswith(".md"):
                 # 排除系统文件目录（与 find_all_memory_files 保持一致）
                 if "_system" in path_str or "/archive" in path_str or "/templates" in path_str:
                     continue

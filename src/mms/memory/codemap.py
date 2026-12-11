@@ -20,6 +20,8 @@ codemap.py — 代码目录快照生成器
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import argparse
 import os
 import sys
@@ -28,7 +30,7 @@ from pathlib import Path
 from typing import List, Optional
 
 _ROOT = Path(__file__).resolve().parents[2]
-_OUTPUT = _ROOT / "docs" / "memory" / "_system" / "mms.memory.codemap.md"
+_OUTPUT = resolve_memory_root() / "_system" / "mms.memory.codemap.md"
 
 # 扫描的顶级目录
 _SCAN_DIRS = [

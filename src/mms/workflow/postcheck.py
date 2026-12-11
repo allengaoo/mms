@@ -18,6 +18,8 @@ MMS Postcheck — 代码修改后测试与后校验门控
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import re
 import subprocess
@@ -257,7 +259,7 @@ def run_doc_drift(project_root: Optional[Path] = None) -> Tuple[bool, str]:
 def save_postcheck_report(ep_id: str, data: Dict, project_root: Optional[Path] = None) -> Path:
     """保存后校验报告"""
     root = project_root or Path.cwd()
-    checkpoints_dir = root / "docs" / "memory" / "_system" / "checkpoints"
+    checkpoints_dir = resolve_memory_root(root) / "_system" / "checkpoints"
     checkpoints_dir.mkdir(parents=True, exist_ok=True)
     report_file = checkpoints_dir / f"postcheck-{ep_id}.json"
     report_file.write_text(
@@ -284,14 +286,14 @@ def _ast_sync_check(ep_norm: str, scope_files: List[str], project_root: Optional
         start = time.time()
 
         # 加载 precheck 时保存的 AST 快照
-        checkpoint_dir = root / "docs" / "memory" / "_system" / "checkpoints"
+        checkpoint_dir = resolve_memory_root(root) / "_system" / "checkpoints"
         before_path = checkpoint_dir / f"precheck-{ep_norm}-ast.json"
         if not before_path.exists():
             result["summary"] = "无 precheck AST 快照，跳过（提示：precheck 已自动生成快照）"
             return result
 
         # 读取当前 ast_index
-        ast_index_path = root / "docs" / "memory" / "_system" / "ast_index.json"
+        ast_index_path = resolve_memory_root(root) / "_system" / "ast_index.json"
 
         # 如果 ast_index.json 不存在，先重新生成（但有超时保护）
         if not ast_index_path.exists():
@@ -592,7 +594,7 @@ def _print_distill_reminder(ep_norm: str, results: Dict, project_root: Optional[
     """打印知识沉淀提示，含距上次 distill 的天数和判断框架"""
     root = project_root or Path.cwd()
     # 尝试读取上次 GC 日期（distill 时间的近似值）
-    memory_index = root / "docs" / "memory" / "MEMORY_INDEX.json"
+    memory_index = resolve_memory_root(root) / "MEMORY_INDEX.json"
     last_gc_str = "unknown"
     days_since: object = "?"
     try:
@@ -621,7 +623,7 @@ def _print_process_gates(root: Path) -> None:
     """Print Superpowers / always_inject process gates (Layer4+5 reminders)."""
     try:
         from mms.bootstrap.v31_seed_installer import load_process_gates
-        memory_root = root / "docs" / "memory"
+        memory_root = resolve_memory_root(root)
         gates = load_process_gates(memory_root if memory_root.is_dir() else None)
     except Exception:
         gates = []
@@ -663,7 +665,7 @@ def _print_dream_reminder(ep_norm: str, project_root: Optional[Path] = None) -> 
             pass
 
     # 检查草稿目录中是否已有该 EP 的草稿
-    dream_dir = root / "docs" / "memory" / "private" / "dream"
+    dream_dir = resolve_memory_root(root) / "private" / "dream"
     existing_drafts = 0
     if dream_dir.exists():
         try:

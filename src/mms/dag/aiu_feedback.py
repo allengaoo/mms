@@ -27,6 +27,8 @@ EP-129 v2.1 | 2026-05-04
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import logging
 import threading
@@ -42,7 +44,7 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_FEEDBACK_PATH = _ROOT / "docs" / "memory" / "_system" / "feedback_stats.jsonl"
+_FEEDBACK_PATH = resolve_memory_root() / "_system" / "feedback_stats.jsonl"
 
 # ── 跨进程文件锁（必选依赖）─────────────────────────────────────────────────
 # filelock 是 requirements.txt 中的必选依赖，保证多进程 CI/CD 场景的写入安全。

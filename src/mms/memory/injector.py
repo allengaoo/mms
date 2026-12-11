@@ -25,6 +25,8 @@
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +38,7 @@ from mms.ports import MemoryRepository
 # ── 路径常量 ──────────────────────────────────────────────────────────────────
 _SCRIPT_DIR   = Path(__file__).parent
 _PROJECT_ROOT = _SCRIPT_DIR.parent.parent
-_MEMORY_ROOT  = _PROJECT_ROOT / "docs" / "memory"
+_MEMORY_ROOT  = resolve_memory_root(_PROJECT_ROOT)
 _INDEX_FILE   = _MEMORY_ROOT / "MEMORY_INDEX.json"
 
 try:
@@ -162,7 +164,7 @@ class InjectionResult:
                 lines.append("**何时触发**：")
                 lines.append(mem.when_section.strip()[:300])
 
-            lines.append(f"\n> 原文: `docs/memory/{mem.file_path}`")
+            lines.append(f"\n> 原文: `{mem.file_path}`")
             lines.append("\n---")
 
         lines.append("\n<!-- END-MMS-INJECT -->")
@@ -192,8 +194,8 @@ class MemoryInjector:
     ) -> None:
         self._index: Optional[Dict] = None
         self._root = project_root or Path.cwd()
-        self._index_file = self._root / "docs" / "memory" / "MEMORY_INDEX.json"
-        self._memory_dir = self._root / "docs" / "memory"
+        self._index_file = resolve_memory_root(self._root) / "MEMORY_INDEX.json"
+        self._memory_dir = resolve_memory_root(self._root)
         self._repository = repository or get_repository(memory_root=self._memory_dir)
 
     def _load_index(self) -> Dict:
@@ -325,6 +327,70 @@ class MemoryInjector:
             snippets.append(snippet)
 
         return snippets
+
+    def _apply_pins(
+        self,
+        snippets: List[MemorySnippet],
+        pin_ids: List[str],
+        top_k: int,
+    ) -> List[MemorySnippet]:
+        """把指定 id 放在结果前面，总数不超过 top_k。未指定时原样返回。"""
+        if not pin_ids or top_k <= 0:
+            return snippets[:top_k]
+        by_id = {snippet.memory_id: snippet for snippet in snippets}
+        pinned: List[MemorySnippet] = []
+        for memory_id in pin_ids:
+            if memory_id in by_id:
+                pinned.append(by_id[memory_id])
+                continue
+            found = self._snippet_from_index(memory_id)
+            if found is not None:
+                pinned.append(found)
+            if len(pinned) >= top_k:
+                break
+        pinned = pinned[:top_k]
+        pinned_ids = {snippet.memory_id for snippet in pinned}
+        rest = [snippet for snippet in snippets if snippet.memory_id not in pinned_ids]
+        return (pinned + rest)[:top_k]
+
+    def _snippet_from_index(self, memory_id: str) -> Optional[MemorySnippet]:
+        index = self._load_index()
+        found = self._find_index_memory(index.get("tree", []), memory_id)
+        if found is None:
+            return None
+        return MemorySnippet(
+            memory_id=found.get("id", memory_id),
+            title=found.get("title", ""),
+            tier=found.get("tier", "warm"),
+            file_path=found.get("file", ""),
+            score=found.get("score", 0.0),
+        )
+
+    def _find_index_memory(self, tree: List[Dict], memory_id: str) -> Optional[Dict]:
+        for node in tree:
+            for mem in node.get("memories", []):
+                if mem.get("id") == memory_id:
+                    return mem
+            found = self._find_index_memory(node.get("nodes", []), memory_id)
+            if found is not None:
+                return found
+        return None
+
+    def _cite_path(self, file_path: str) -> str:
+        """出处写成实例根下的相对路径。"""
+        if not file_path:
+            return file_path
+        text = file_path.replace("\\", "/")
+        legacy = "docs/memory/"
+        if text.startswith(legacy):
+            text = text[len(legacy):]
+        path = Path(text)
+        if path.is_absolute():
+            try:
+                return str(path.resolve().relative_to(self._memory_dir.resolve()))
+            except ValueError:
+                return text
+        return text
 
     def _collect_memories(
         self, tree: List[Dict], target_nodes: List[str], out: List[Dict]
@@ -460,6 +526,7 @@ class MemoryInjector:
         task_description: str,
         top_k: int = 5,
         compress: bool = True,
+        pin_ids: Optional[List[str]] = None,
     ) -> InjectionResult:
         """
         主入口：输入任务描述，输出注入结果。
@@ -468,6 +535,7 @@ class MemoryInjector:
             task_description: 自然语言任务描述
             top_k:            最多注入的记忆条数（默认 5）
             compress:         是否压缩（只取 HOW + WHEN 段落）
+            pin_ids:          优先保留的记忆 id。仍受 top_k 限制，不改变其余候选的打分
 
         返回：
             InjectionResult（可调用 .to_prompt_prefix() 生成 Markdown 字符串）
@@ -477,10 +545,12 @@ class MemoryInjector:
 
         # 2. 多层检索
         snippets = self._retrieve_memories(detected_nodes, task_description, top_k)
+        snippets = self._apply_pins(snippets, pin_ids or [], top_k)
 
         # 3. 内容加载与压缩
         for snippet in snippets:
             self._load_and_compress(snippet, compress)
+            snippet.file_path = self._cite_path(snippet.file_path)
 
         # 4. 构建结果
         result = InjectionResult(

@@ -62,8 +62,13 @@ _SRC_DIR = _CLI_DIR / "src"
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from mms.utils._paths import (  # noqa: E402
+    memory_root as resolve_memory_root,
+    ontology_schema_dir as resolve_ontology_schema,
+)
+
 _PROJECT_ROOT = _CLI_DIR
-_MEMORY_ROOT = _PROJECT_ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root(_PROJECT_ROOT)
 _SYSTEM_DIR = _MEMORY_ROOT / "_system"
 
 # ANSI 颜色
@@ -1452,7 +1457,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_si.add_argument(
         "--format", choices=["v31", "v2"], default="v31", dest="output_format",
-        help="输出格式：v31=docs/memory/seed_packs/（推荐）v2=src/mms/bootstrap/seed_packs/（旧格式）",
+        help="输出格式：v31=ontology/instances/seed_packs/（推荐）v2=src/mms/bootstrap/seed_packs/（旧格式）",
     )
 
     # seed ingest-batch
@@ -1658,7 +1663,7 @@ def cmd_seed(args: argparse.Namespace) -> int:
         any_found = False
 
         # ── v3.1 格式：docs/memory/seed_packs/ ──────────────────────────────
-        v31_root = _PROJECT_ROOT / "docs" / "memory" / "seed_packs"
+        v31_root = resolve_memory_root(_PROJECT_ROOT) / "seed_packs"
         if v31_root.exists():
             v31_packs = sorted(
                 p for p in v31_root.iterdir()
@@ -1666,7 +1671,8 @@ def cmd_seed(args: argparse.Namespace) -> int:
             )
             if v31_packs:
                 any_found = True
-                print(f"\n  ── v3.1 种子包（{len(v31_packs)} 个）：docs/memory/seed_packs/ ──\n")
+                rel = v31_root.relative_to(_PROJECT_ROOT)
+                print(f"\n  ── v3.1 种子包（{len(v31_packs)} 个）：{rel}/ ──\n")
                 for p in v31_packs:
                     meta = p / "meta.yaml"
                     desc = ""
@@ -1806,8 +1812,8 @@ def cmd_ast_diff(args: argparse.Namespace) -> int:
         print(f"❌ ast_diff 模块未找到（{e}）")
         return 1
 
-    ast_index_default = _PROJECT_ROOT / "docs" / "memory" / "_system" / "ast_index.json"
-    checkpoint_dir = _PROJECT_ROOT / "docs" / "memory" / "_system" / "checkpoints"
+    ast_index_default = resolve_memory_root(_PROJECT_ROOT) / "_system" / "ast_index.json"
+    checkpoint_dir = resolve_memory_root(_PROJECT_ROOT) / "_system" / "checkpoints"
 
     ep_id = getattr(args, "ep", None)
     before_path_arg = getattr(args, "before", None)
@@ -2042,7 +2048,7 @@ def cmd_actions(args: argparse.Namespace) -> int:
     import yaml  # type: ignore[import]
 
     _HERE_CLI = Path(__file__).parent
-    ontology_root = _HERE_CLI.parent.parent / "docs" / "memory" / "ontology"
+    ontology_root = resolve_ontology_schema()
     actions_dir = ontology_root / "actions"
     functions_dir = ontology_root / "functions"
 
@@ -2492,7 +2498,7 @@ def cmd_trace(args: argparse.Namespace) -> int:
                 print("  已取消。")
                 return 0
         import shutil
-        trace_dir = Path(__file__).parent.parent.parent / "docs" / "memory" / "private" / "trace" / ep_id
+        trace_dir = resolve_memory_root() / "private" / "trace" / ep_id
         if trace_dir.exists():
             shutil.rmtree(trace_dir)
             print(f"  ✅ 已清除 {ep_id} 的追踪数据")
@@ -2583,9 +2589,9 @@ def cmd_diag(args: argparse.Namespace) -> int:
 
     # ── 路径解析 ──────────────────────────────────────────────────────────────
     _cli_root = Path(__file__).resolve().parent
-    _mdr_root = _cli_root / "docs" / "memory" / "private" / "mdr"
+    _mdr_root = resolve_memory_root(_cli_root) / "private" / "mdr"
     _incident_dir = _mdr_root / "incident"
-    _trace_dir = _cli_root / "docs" / "memory" / "private" / "trace"
+    _trace_dir = resolve_memory_root(_cli_root) / "private" / "trace"
 
     # ── diag status ───────────────────────────────────────────────────────────
     if subcommand == "status" or subcommand is None:
@@ -2700,7 +2706,7 @@ def cmd_diag(args: argparse.Namespace) -> int:
                 files_to_pack.append((ep_trace, f"trace/{related_ep_id}/mms.trace.jsonl"))
 
         # 附加 ast_index.json（代码地图快照）
-        ast_index = _cli_root / "docs" / "memory" / "_system" / "ast_index.json"
+        ast_index = resolve_memory_root(_cli_root) / "_system" / "ast_index.json"
         if ast_index.exists():
             files_to_pack.append((ast_index, "system/ast_index.json"))
 

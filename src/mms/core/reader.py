@@ -11,6 +11,7 @@
   - 进程内缓存，跨请求复用，无序列化开销
   - 无第三方依赖（不用 cachetools）
 """
+from mms.utils._paths import memory_root as resolve_memory_root
 import json
 import time
 from pathlib import Path
@@ -19,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 try:
     from mms.utils._paths import DOCS_MEMORY as _MEMORY_ROOT  # type: ignore[import]
 except ImportError:
-    _MEMORY_ROOT = Path(__file__).resolve().parent.parent / "docs" / "memory"
+    _MEMORY_ROOT = resolve_memory_root()
 
 _INDEX_FILE = _MEMORY_ROOT / "MEMORY_INDEX.json"
 

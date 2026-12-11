@@ -31,6 +31,8 @@ aiu_registry.py — AIU 类型动态注册表（Phase 5 + Schema-Driven OCP 扩�
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,7 +44,7 @@ try:
 except ImportError:
     _ROOT = _HERE.parent.parent.parent
 
-_SCHEMAS_DIR = _ROOT / "docs" / "memory" / "_system" / "schemas"
+_SCHEMAS_DIR = resolve_memory_root() / "_system" / "schemas"
 _EXTENDED_YAML = _SCHEMAS_DIR / "aiu_types_extended.yaml"
 _AIUS_DIR = _SCHEMAS_DIR / "aius"   # Schema-Driven AIU 合约目录
 

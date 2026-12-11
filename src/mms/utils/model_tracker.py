@@ -24,6 +24,8 @@ MMS 模型使用统计追踪器（Model Usage Tracker）
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import inspect
 import json
 import time
@@ -33,7 +35,7 @@ from typing import Optional
 
 # 存储路径（相对于项目根）
 _HERE = Path(__file__).resolve().parent
-_SYSTEM_DIR = _HERE.parent.parent / "docs" / "memory" / "_system"
+_SYSTEM_DIR = resolve_memory_root() / "_system"
 _USAGE_FILE = _SYSTEM_DIR / "model_usage.jsonl"
 
 # 调用栈 → task_type 映射（优先级从高到低）

@@ -35,10 +35,10 @@ from typing import Dict, List, Set, Tuple
 
 from mms.adapters import get_repository
 from mms.ports import MemoryRepository
-from mms.utils._paths import _PROJECT_ROOT
+from mms.utils._paths import _PROJECT_ROOT, memory_root as resolve_memory_root
 
 _ROOT = _PROJECT_ROOT
-_MEMORY_ROOT = _ROOT / "docs" / "memory"
+_MEMORY_ROOT = resolve_memory_root()
 _INDEX_PATH = _MEMORY_ROOT / "MEMORY_INDEX.json"
 _PRIVATE_DIR = _MEMORY_ROOT / "private"
 _ORPHAN_QUEUE = _MEMORY_ROOT / "_system" / "orphan_queue.jsonl"
@@ -631,9 +631,9 @@ def rank_eviction_candidates(
 
     candidates = []
 
-    shared_root = memory_root / "shared"
+    shared_root = (memory_root / "shared").resolve()
     for record in repo.load_all():
-        if record.path is None or shared_root not in record.path.parents:
+        if record.path is None or shared_root not in record.path.resolve().parents:
             continue
 
         try:
@@ -672,6 +672,8 @@ def rank_eviction_candidates(
                 "score": score,
                 "layer": layer,
                 "tier": record.tier,
+                "object_type": record.object_type,
+                "status": str(record.metadata.get("status") or ""),
                 "access_count": access_count,
                 "days_since_access": days_since,
                 "graph_importance": round(graph_importance, 3),
@@ -683,6 +685,17 @@ def rank_eviction_candidates(
 
     candidates.sort(key=lambda x: x["score"], reverse=True)
     return candidates[:top_n]
+
+
+def _keep_accepted_decision(candidate: Dict) -> bool:
+    """已接受的 Decision 不因访问少进入归档。内容被标为过期时仍可归档。"""
+    if candidate.get("drift_suspected"):
+        return False
+    object_type = str(candidate.get("object_type") or "")
+    if object_type.lower() not in {"decision"}:
+        return False
+    status = str(candidate.get("status") or "accepted").lower()
+    return status == "accepted"
 
 
 def apply_eviction_candidates(
@@ -700,6 +713,9 @@ def apply_eviction_candidates(
         memory_id = candidate["id"]
         tier = candidate.get("tier", "warm")
         score = float(candidate.get("score", 0.0))
+        if tier == "cold" and score >= archive_threshold and _keep_accepted_decision(candidate):
+            stats["unchanged"] += 1
+            continue
         if tier == "cold" and score >= archive_threshold:
             if not dry_run:
                 repository.delete(memory_id, archive=True)

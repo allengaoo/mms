@@ -23,6 +23,8 @@ observability/logger.py — Mulan 全局告警日志（系统心电图）
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import logging
 import threading
 from logging.handlers import TimedRotatingFileHandler
@@ -36,7 +38,7 @@ try:
 except ImportError:
     _ROOT = Path(__file__).resolve().parent.parent.parent.parent  # src/mms/observability → project root
 
-_MDR_ALERT_DIR = _ROOT / "docs" / "memory" / "private" / "mdr" / "alert"
+_MDR_ALERT_DIR = resolve_memory_root() / "private" / "mdr" / "alert"
 _ALERT_LOG_PATH = _MDR_ALERT_DIR / "alert_mulan.log"
 
 # ── 内部单例 ──────────────────────────────────────────────────────────────────

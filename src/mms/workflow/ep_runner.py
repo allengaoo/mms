@@ -33,6 +33,8 @@ EP-131 | 2026-04-18
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import subprocess
 import sys
@@ -154,7 +156,7 @@ class EpRunState:
 
     def save(self, project_root: Optional[Path] = None) -> None:
         root = project_root or Path.cwd()
-        ep_run_dir = root / "docs" / "memory" / "_system" / "ep_run"
+        ep_run_dir = resolve_memory_root(root) / "_system" / "ep_run"
         ep_run_dir.mkdir(parents=True, exist_ok=True)
         path = ep_run_dir / f"{self.ep_id.upper()}.json"
         self.updated_at = datetime.now(timezone.utc).isoformat()
@@ -166,7 +168,7 @@ class EpRunState:
     @classmethod
     def load(cls, ep_id: str, project_root: Optional[Path] = None) -> Optional["EpRunState"]:
         root = project_root or Path.cwd()
-        ep_run_dir = root / "docs" / "memory" / "_system" / "ep_run"
+        ep_run_dir = resolve_memory_root(root) / "_system" / "ep_run"
         path = ep_run_dir / f"{ep_id.upper()}.json"
         if not path.exists():
             return None

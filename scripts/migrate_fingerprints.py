@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import argparse
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from mms.analysis.ast_skeleton import build_ast_index
 
 def migrate(project_root: Path, *, dry_run: bool = False) -> int:
     root = project_root.resolve()
-    memory_root = root / "docs" / "memory"
+    memory_root = resolve_memory_root(root)
     repository = MarkdownRepository(memory_root)
     ast_index = build_ast_index(root=root, dry_run=True, use_tree_sitter=True)
     changed = 0

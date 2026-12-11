@@ -1,0 +1,315 @@
+# 记忆文档契约 — Schema v5.0
+#
+# 定义 ontology/instances/ 下一条记忆 Markdown 的合法形状：
+# 对象类型、公共字段、专有字段、关联字段、层与校验。
+#
+# 本文件是文档契约，不是检索算法说明。
+# OntologyRegistry 加载的是 objects/、functions/、actions/。
+# 专有字段的细项以对应 objects/*.yaml 为准；此处列出同名字段，避免两处漂移。
+#
+# 版本：v5.0 | 更新于：2026-11-08
+
+version: "5.0"
+kind: memory_document_schema
+
+storage:
+  format: markdown_frontmatter
+  root: ontology/instances
+  index: ontology/instances/MEMORY_INDEX.json
+  shared: "ontology/instances/shared/{layer}/{id}.md"
+  private: ontology/instances/private
+  archive: ontology/instances/archive
+  unknown_keys: preserve
+
+# 新文件使用下面 9 个层 ID。
+# legacy_layer_ids 只接受已有文件，新文件不要再写。
+layers:
+  enum:
+    - ADAPTER
+    - APP
+    - DOMAIN
+    - PLATFORM
+    - CC
+    - CC_testing
+    - CC_governance
+    - BIZ
+    - Ops
+  legacy_layer_ids:
+    - L5_frontend
+    - L5_api
+    - L4_service
+    - L4_worker
+    - L3_ontology
+    - L3_data_pipeline
+    - L2_database
+    - L2_messaging
+    - L2_cache
+    - L2_storage
+    - L1_security
+    - L1_platform
+    - L2_infrastructure
+    - L3_domain
+    - L4_application
+    - L5_interface
+    - CC_architecture
+    - Tooling_mms
+
+# object_type 用类型名，type 用小写种类。新文件两者都填，且必须成对。
+# MemoryNode、ArchDecision、lesson 只用于已有文件。
+object_types:
+
+  Pattern:
+    definition: ontology/schema/objects/pattern.yaml
+    extends: ontology/schema/objects/_memory_base.yaml
+    type_value: pattern
+    id_pattern: "^(PAT|MEM-BOOT)-[0-9A-Z-]+"
+    path: "ontology/instances/shared/{layer}/{id}.md"
+    required_specific: []
+    specific_properties:
+      - problem
+      - solution
+      - context
+      - forces
+      - code_example
+      - known_uses
+    notes: "problem、solution、context 在对象定义里是可选。校验规则要求 solution 或 code_example 至少有一项，否则给 warning。"
+
+  Decision:
+    definition: ontology/schema/objects/decision.yaml
+    extends: ontology/schema/objects/_memory_base.yaml
+    type_value: decision
+    id_pattern: "^AD-[0-9A-Z-]+"
+    path: "ontology/instances/shared/{layer}/{id}.md"
+    required_specific:
+      - status
+      - context
+      - decision_content
+    specific_properties:
+      - status
+      - context
+      - decision_content
+      - consequences
+      - alternatives_considered
+      - superseded_by
+      - decision_makers
+    status_enum: [proposed, accepted, deprecated, superseded]
+
+  AntiPattern:
+    definition: ontology/schema/objects/anti_pattern.yaml
+    extends: ontology/schema/objects/_memory_base.yaml
+    type_value: anti-pattern
+    id_pattern: "^ANTI-[0-9A-Z-]+"
+    path: "ontology/instances/shared/{layer}/{id}.md"
+    required_specific:
+      - problem_description
+    specific_properties:
+      - problem_description
+      - negative_consequences
+      - detection_signals
+      - refactoring_path
+      - related_pattern
+      - severity
+    severity_enum: [critical, high, medium, low]
+    notes: "severity 写在 anti_pattern.yaml 的 specific_properties 之外。ObjectTypeRegistry 只合并 properties 与 specific_properties，因此当前注册结果不含 severity。"
+
+  BusinessFlow:
+    definition: ontology/schema/objects/business_flow.yaml
+    extends: ontology/schema/objects/_memory_base.yaml
+    type_value: business-flow
+    id_pattern: "^BIZ-[0-9A-Z-]+"
+    path: "ontology/instances/shared/BIZ/{id}.md"
+    layer: BIZ
+    required_specific: []
+    specific_properties:
+      - trigger
+      - actor
+      - involves_layers
+      - steps_summary
+      - happy_path_result
+      - edge_cases
+      - related_eps
+    notes: "对象文件要求 layer == BIZ。trigger 与 steps_summary 都空时给 warning。"
+
+  MemoryNode:
+    definition: ontology/schema/objects/memory_node.yaml
+    status: legacy
+    type_values: [pattern, decision, anti-pattern, business-flow, lesson]
+    id_pattern: "^(MEM-L-|MEM-BOOT-|AD-|BIZ-|ENV-|MEM-DB-)[0-9A-Z-]+"
+    notes: "兼容旧的单一节点。新文件改用上面四个对象类型。"
+
+  ArchDecision:
+    definition: ontology/schema/objects/arch_decision.yaml
+    status: legacy
+    id_pattern: "^AD-[0-9A-Z-]+"
+    notes: "旧架构决策。新决策写 Decision。"
+
+common_properties:
+
+  id:
+    type: string
+    required: true
+    description: "按 object_type 选用对应 id_pattern。旧前缀 MEM-L-、MEM-SEED-、SKL-、ENV-、MEM-DB- 只接受已有文件。"
+
+  title:
+    type: string
+    required: true
+    description: "可写在 front-matter，也可只写正文一级标题。FrontMatterProjection 会从 '# ' 提取。"
+
+  object_type:
+    type: string
+    required: true
+    enum: [Pattern, Decision, AntiPattern, BusinessFlow]
+    description: "新文件必填。缺省时投影用 type 填充 MemoryRecord.object_type。"
+
+  type:
+    type: string
+    required: true
+    enum: [pattern, decision, anti-pattern, business-flow]
+    description: "与 object_type 成对。lesson 只出现在旧文件。"
+    legacy_enum: [lesson]
+
+  layer:
+    type: string
+    required: true
+    description: "新文件取 layers.enum 中的 9 个 ID。旧文件还可使用 layers.legacy_layer_ids。"
+
+  tier:
+    type: string
+    required: true
+    enum: [hot, warm, cold, archive]
+
+  tags:
+    type: list[string]
+    required: true
+
+  version:
+    type: integer
+    required: false
+    default: 1
+
+  created_at:
+    type: date
+    required: false
+    format: YYYY-MM-DD
+
+  updated_at:
+    type: date
+    required: false
+
+  last_accessed:
+    type: date
+    required: false
+
+  access_count:
+    type: integer
+    required: false
+    default: 0
+
+  source_ep:
+    type: string
+    required: false
+
+  generalized:
+    type: boolean
+    required: false
+    default: false
+
+  provenance:
+    type: object
+    required: false
+    fields:
+      trigger_type:
+        enum: [bootstrap_v2, distill, dream, manual]
+      generated_at:
+        type: date
+      layer_confidence:
+        type: float
+
+# 旧文件可能还有这些键。投影把 module、source_ep、generalized、dimension、
+# source、ast_pointer、class_name、fingerprint 放进 provenance；其余未知键留在 metadata。
+legacy_keys:
+  - module
+  - also_in
+  - dimension
+
+# 关联是 front-matter 里的字段，保存其他记忆的 id 或代码路径。
+# 字段名与 links/*.yaml 的 storage.field_name 一致。
+relations:
+
+  cites_files:
+    type: list[string]
+    link: ontology/schema/links/cites.yaml
+    target: code_path
+
+  about_concepts:
+    type: list[string]
+    link: ontology/schema/links/about.yaml
+    target: concept_label
+
+  impacts:
+    type: list[string]
+    link: ontology/schema/links/impacts.yaml
+    target: memory_id
+
+  contradicts:
+    type: list[string]
+    link: ontology/schema/links/contradicts.yaml
+    target: memory_id
+    symmetric: true
+
+  derived_from:
+    type: list[string]
+    link: ontology/schema/links/derived_from.yaml
+    target: memory_id
+    notes: "链接定义和 FrontMatterProjection 都按列表读取。_memory_base.yaml 里写成了单个 string，应以列表为准。"
+
+  related_to:
+    type: list[object]
+    link: ontology/schema/links/related_to.yaml
+    item:
+      id: string
+      reason: string
+
+code_anchor:
+
+  class_name:
+    type: string
+    required: false
+    description: "Bootstrap 记下的类名，用于增量跳过和结构性归档。"
+
+  ast_file:
+    type: string
+    required: false
+    description: "该类所在源文件，相对项目根。"
+
+  fingerprint:
+    type: string
+    required: false
+    description: "sha256: 加方法名与方法签名排序后的 SHA-256 前 16 位。方法体变化不改变它。"
+
+  ast_pointer:
+    type: string
+    required: false
+    description: "可选，形式为 文件路径::类名。"
+
+validation:
+
+  - id: layer_is_universal
+    severity: error
+    check: "新文件的 layer 属于 layers.enum"
+
+  - id: type_pair
+    severity: error
+    check: "新文件的 object_type 与 type 成对"
+
+  - id: business_flow_layer
+    severity: error
+    check: "object_type == BusinessFlow 时 layer == BIZ"
+
+  - id: cites_files_exist
+    severity: warning
+    check: "cites_files 中的路径能在目标项目中找到"
+
+  - id: relation_ids_indexed
+    severity: warning
+    check: "related_to.id、impacts、contradicts、derived_from 若填写，应出现在 MEMORY_INDEX.json"

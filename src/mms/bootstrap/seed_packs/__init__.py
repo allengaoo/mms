@@ -79,11 +79,21 @@ def install_packs(
             continue
 
         try:
-            shutil.copytree(
-                str(pack_docs),
-                str(target_docs),
-                dirs_exist_ok=True,
-            )
+            memory_src = pack_docs / "memory"
+            if memory_src.is_dir():
+                from mms.utils._paths import memory_root as resolve_memory_root
+                project = target_docs.parent if target_docs.name == "docs" else target_docs
+                shutil.copytree(
+                    str(memory_src),
+                    str(resolve_memory_root(project)),
+                    dirs_exist_ok=True,
+                )
+            else:
+                shutil.copytree(
+                    str(pack_docs),
+                    str(target_docs),
+                    dirs_exist_ok=True,
+                )
             installed.append(pack_name)
         except (OSError, shutil.Error) as e:
             import logging

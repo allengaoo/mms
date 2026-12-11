@@ -24,6 +24,8 @@ arch_resolver.py — MMS-OG v3.0 确定性路径解析器
 
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import re
 import sys
 from pathlib import Path
@@ -34,9 +36,9 @@ try:
     from mms.utils._paths import _PROJECT_ROOT as _ROOT  # type: ignore[import]
 except ImportError:
     _ROOT = _HERE.parent.parent
-_SCHEMA_DIR = _ROOT / "docs" / "memory" / "_system" / "routing"
+_SCHEMA_DIR = resolve_memory_root() / "_system" / "routing"
 _LAYERS_PATH = _SCHEMA_DIR / "layers.yaml"
-_CODEMAP_PATH = _ROOT / "docs" / "memory" / "_system" / "mms.memory.codemap.md"
+_CODEMAP_PATH = resolve_memory_root() / "_system" / "mms.memory.codemap.md"
 
 _MAX_FILES_PER_RESOLUTION = 8   # 单次解析最多返回的文件数
 _MIN_TOKEN_LENGTH = 4           # codemap grep 时的最小 token 长度（统一，避免不一致）

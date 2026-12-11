@@ -17,6 +17,8 @@ src/mms/agent_tools/tools.py
 """
 from __future__ import annotations
 
+from mms.utils._paths import memory_root as resolve_memory_root
+
 import json
 import subprocess
 import sys
@@ -130,7 +132,7 @@ def _tool_get_ast(file_path: str) -> ToolResult:
 
     查询 docs/memory/_system/ast_index.json 缓存。
     """
-    ast_index_path = _ROOT / "docs" / "memory" / "_system" / "ast_index.json"
+    ast_index_path = resolve_memory_root() / "_system" / "ast_index.json"
     if not ast_index_path.exists():
         return ToolResult(
             success=False,
